@@ -1,0 +1,35 @@
+# 오늘의 커피 — 작업 규칙
+
+광호의 개인 핸드드립 웹앱. "오늘의 커피"(분쇄도·레시피)와 "커피 맛지도"(산지·가공·원두 기록)를 합친 통합본이에요.
+GitHub Pages로 배포: https://isbg9493-pixel.github.io/coffee/ (main 브랜치 루트)
+
+## 구조
+- `index.html` — 화면 뼈대, 하단 탭 6개(오늘·레시피·분쇄도·취향·맛지도·카페)
+- `css/app.css` — 디자인 토큰(Gowun Batang + IBM Plex Sans KR, 따뜻한 베이지·벽돌색), 라이트/다크
+- `js/core.js` — 공용: 저장소(Store, localStorage `ct.` 접두사), 산지 D·가공 P·품종 VARS, 맛 분류 CAT, profile()
+- `js/grind.js` — 코만단테 기준 그라인더 환산(K-Ultra·EK43·μm), 분쇄도 탭
+- `js/brew.js` — 레시피 엔진(배전·가공·디카페인·피드백 반영), 오늘 탭, 레시피 탭(목록·상세·편집)
+- `js/quiz.js` — 4축 취향 테스트(B/D·F/S·C/W·R/E) → 유형 이름, 원두·레시피 추천
+- `js/map.js` — 맛지도(d3 + world-atlas CDN), 마셔본 원두 기록
+- `js/cafes.js` — 커피 맛집 리스트, 가볼래요/가봤어요, 직접 추가
+- `js/app.js` — 탭 이동, 데이터 로드, 백업·복원
+- `data/*.json` — 생성 파일. 직접 고치지 말고 `tools/`의 파이썬을 고친 뒤 다시 생성
+- `img/recipes/<id>.png` — 레시피 한판 요약 카드 (tools/cards.py로 생성)
+
+## 데이터 수정 순서
+1. `tools/recipes.py`·`tools/beans.py`·`tools/cafes.py` 수정
+2. 저장소 루트에서 `python3 tools/recipes.py && python3 tools/beans.py && python3 tools/cafes.py && python3 tools/cards.py`
+3. 레시피 id는 바꾸지 않기 (사용자의 수정본 `ov_<id>`·숨김·기록이 id에 묶여 있음)
+
+## 규칙
+- 빌드 도구 없이 순수 HTML/CSS/JS. 외부 라이브러리는 cdnjs·jsdelivr만.
+- 사용자 데이터는 localStorage(`ct.*`)에만. 새 키를 만들면 `Store.keys`에 추가해 백업에 포함.
+- 출력은 항상 `esc()`로 이스케이프. URL은 `okUrl()`로 https만 허용.
+- 분쇄도 계산은 모두 코만단테 클릭을 거침. 레시피의 `c`는 약배전 기준 코만단테 클릭.
+- 영상 자동자막에서 뽑은 레시피·카페 이름은 정확하지 않을 수 있음 → 카페는 `chk:true`, 레시피는 출처 영상 링크 유지.
+- 원두 카탈로그는 언스페셜티 기준, 매월 1일·15일 갱신 (tools/beans.py 교체).
+- 코드 응답은 항상 파일 전체로, 반말 친근한 한국어 UI 문구 유지.
+
+## 다음에 해 볼 것
+- Firebase(Realtime DB·익명 로그인) 동기화: 지금은 기기별 저장 + 백업 파일로 옮기기
+- 사용자 레시피도 카드 이미지를 브라우저 canvas로 만들기

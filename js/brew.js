@@ -1,0 +1,386 @@
+/* brew.js — 레시피 엔진, "오늘" 탭(원두로 추천), "레시피" 탭(목록·상세·편집) */
+'use strict';
+const DRIP = { v60: 'V60', origami: '오리가미', kalita: '칼리타 웨이브', switch: '하리오 스위치', orea: '오레아', chemex: '케멕스', melitta: '멜리타', clever: '클레버' };
+const RT = { light: '약배전', medium: '중배전', dark: '강배전' };
+const GL = {
+  bloom: ['뜸', '원두량의 2~3배 물로 가루 전체를 적시고 기다리는 단계. 가스가 빠져야 뒤의 물이 고르게 스며들어요.'],
+  spiral: ['나선형 붓기', '가운데에서 시작해 바깥으로 원을 키웠다가 다시 가운데로. 필터 벽에는 직접 붓지 않아요.'],
+  circle: ['서클 푸어', '원을 그리며 조금 세게. 물살이 가루를 휘저어 단맛과 바디가 올라가요.'],
+  center: ['센터 푸어', '가운데 500원 동전 크기 안에만 낮게. 깔끔하고 가벼운 맛이 나요.'],
+  fast: ['빠르게 붓기', '굵은 물줄기로 짧게 부어 가루를 한 번에 적시기.'],
+  swirl: ['스월', '드리퍼를 잡고 수평으로 2~3번 빙글 돌리기. 표면이 평평해져요.'],
+  stir: ['젓기', '스푼으로 한 방향 한 번, 반대 방향 한 번 살짝 젓기.'],
+  shake: ['흔들기', '드리퍼를 2초쯤 가볍게 흔들어 평평하게.'],
+  melo: ['멜로드립', '물을 넓게 흩뿌리는 도구. 없으면 주둥이를 최대한 낮게, 가늘게.'],
+  open: ['스위치 열기', '레버를 올려 물이 바로 빠지게. 일반 드리퍼처럼 여과돼요.'],
+  close: ['스위치 닫기', '레버를 내려 물을 가두기. 가루가 잠겨 우러나요(침출).'],
+  temp: ['온도 낮추기', '주전자에 찬물을 조금 더하고 온도계로 확인. 낮은 온도는 쓴맛이 덜 나와요.'],
+  cut: ['커팅', '물이 다 빠지기 전에 드리퍼를 빼기. 끝의 쓰고 떫은 부분을 버려요.'],
+  bypass: ['바이패스', '진한 원액에 물(또는 얼음)을 섞어 농도 맞추기.'],
+  wait: ['기다리기', '다음 물은 표면 물이 거의 빠져 가루가 살짝 드러날 때. 시간은 기준이에요.'] };
+const FL = { thin: '가늘게', mid: '중간 굵기', thick: '굵게' };
+const HT = { low: '낮게 2~3cm', mid: '5cm쯤', high: '높게 8cm쯤' };
+const okUrl = u => typeof u === 'string' && /^https:\/\/[^\s"'<>]+$/.test(u);
+
+/* ---------- 레시피 저장소 ---------- */
+let R0 = {}, R = {}, ORDER = [];
+function cleanRecipe(d, id) {
+  const num = (v, a, b, def) => { v = +v; return Number.isFinite(v) && v >= a && v <= b ? v : def; };
+  const roastMap = (o, a, b) => { if (!o || typeof o !== 'object') return null; const r = {}; for (const k of ['light', 'medium', 'dark']) { const v = +o[k]; if (!Number.isFinite(v) || v < a || v > b) return null; r[k] = v; } return r; };
+  const drip = (Array.isArray(d.drip) ? d.drip : []).filter(k => DRIP[k]);
+  if (!drip.length || !Array.isArray(d.steps) || !d.steps.length) return null;
+  return {
+    id, n: str(d.n, 30) || '레시피', by: str(d.by, 60), drip, ver: !!d.ver, ice: !!d.ice,
+    dose: num(d.dose, 5, 100, 15), water: num(d.water, 30, 1200, 250), temp: num(d.temp, 60, 100, 93), c: num(d.c, 5, 40, 22),
+    fixedTemp: !!d.fixedTemp, noRoastGrind: !!d.noRoastGrind, refDose: d.refDose ? num(d.refDose, 5, 100, 0) : 0,
+    doseRoast: roastMap(d.doseRoast, 5, 100), tempRoast: roastMap(d.tempRoast, 60, 100), cRoast: roastMap(d.cRoast, 5, 40),
+    bypass: d.bypass ? num(d.bypass, 0, 600, 0) : 0, iceG: d.iceG ? num(d.iceG, 0, 400, 0) : 0, outG: d.outG ? num(d.outG, 0, 1200, 0) : 0,
+    cNote: str(d.cNote, 200), why: str(d.why, 400), pre: str(d.pre, 240), note: str(d.note, 400),
+    src: Array.isArray(d.src) && okUrl(d.src[0]) ? [d.src[0], str(d.src[1], 40) || '출처'] : null,
+    tags: (Array.isArray(d.tags) ? d.tags : []).map(t => str(t, 10)).slice(0, 6),
+    mine: !!d.mine, edited: !!d.edited, base: d.base && typeof d.base === 'string' ? d.base : '', added: str(d.added, 10),
+    steps: d.steps.slice(0, 16).map(s => ({ t: s.t == null ? null : num(s.t, 0, 900, 0), g: s.g == null ? null : num(s.g, 0, 1200, null), a: str(s.a, 40), d: str(s.d, 260),
+      m: (Array.isArray(s.m) ? s.m : []).filter(k => GL[k]), fl: FL[s.fl] ? s.fl : '', h: HT[s.h] ? s.h : '', dur: str(s.dur, 20), plus: !!s.plus }))
+  };
+}
+function applyRecipes() {
+  R = {}; ORDER = [];
+  const mine = Store.get('myRecipes', {}), hidden = new Set(Store.get('hidden', []));
+  Object.values(R0).forEach(r => { if (hidden.has(r.id)) return; const ov = mine['ov_' + r.id]; R[r.id] = ov ? (cleanRecipe(ov, r.id) || r) : r; ORDER.push(r.id); });
+  Object.entries(mine).forEach(([k, v]) => { if (k.startsWith('ov_')) return; const r = cleanRecipe(v, k); if (r) { R[k] = r; ORDER.unshift(k); } });
+}
+const hasCard = id => !!R0[id];
+const cardSrc = id => `img/recipes/${id}.png`;
+const dripsOf = id => R[id].drip;
+const fits = (r, drip, ice) => r.drip.includes(drip) && (ice ? (r.ice || !r.outG) : !r.ice);
+const listFor = (drip, ice) => ORDER.filter(id => fits(R[id], drip, ice)).sort((a, b) => (R[b].ice === !!ice) - (R[a].ice === !!ice));
+const build = (r, f) => r.steps.map(s => Object.assign({}, s, { g: s.g == null ? null : s.g * f }));
+
+const DENSE = ['geisha', 'heirloom', 'sl28', 'sidra', 'pinkb', 'sudan', 'chiroso'];
+function baseC(r, roast) { if (r.cRoast) return r.cRoast[roast]; let c = r.c; if (!r.noRoastGrind) { if (roast === 'medium') c += 1; if (roast === 'dark') c += 2; } return c; }
+function grindFor(p, rid, ice) {
+  const r = R[rid]; let c = baseC(r, p.roast); const adj = []; const add = (d, w) => { if (d) { c += d; adj.push([d, w]); } };
+  if (!r.cRoast && !r.noRoastGrind && p.roast !== 'light') adj.push([p.roast === 'dark' ? 2 : 1, RT[p.roast]]);
+  if (p.proc === 'n') add(1, '내추럴, 잘 우러나요'); else if (p.proc === 'a') add(1, '무산소 발효, 잘 우러나요');
+  if (p.roast === 'light' && p.proc === 'w' && ([1, 2, 7].includes(p.origin) || DENSE.includes(p.vid))) add(-1, '단단한 고지대 원두');
+  if (p.decaf) add(1, '디카페인, 미분이 많아요');
+  if (ice && !r.ice && !r.bypass) add(-2, '아이스, 진하게');
+  const hist = Store.get('hist', []);
+  const last = hist.find(h => h.key === p.key && h.recipe === rid && !!h.ice === !!ice && typeof h.c === 'number');
+  if (last) { const d = { sour: -1, good: 0, bitter: 1 }[last.fb] || 0; c = last.c + d; adj.length = 0; adj.push([d, `지난번 ${last.c}클릭${last.fb === 'sour' ? '이 셨다고 해서' : last.fb === 'bitter' ? '이 썼다고 해서' : '을 그대로'}`]); }
+  return { c: Math.max(5, Math.min(40, c)), adj };
+}
+function tempFor(p, r) { let t = r.tempRoast ? r.tempRoast[p.roast] : r.temp; if (!r.tempRoast && !r.fixedTemp) { if (p.roast === 'medium') t -= 3; if (p.roast === 'dark') t -= 6; } if (p.decaf && !r.fixedTemp) t -= 2; return t; }
+const doseOf = (r, roast) => r.doseRoast ? r.doseRoast[roast] : r.dose;
+
+function stepsHTML(r, steps, iceG) {
+  let prev = 0;
+  const rows = steps.map(s => {
+    let w = '';
+    if (s.g != null) { if (s.plus) w = `<span class="d">+${Math.round(s.g)}g</span>`; else { const d = Math.round(s.g) - prev; prev = Math.round(s.g); w = `<span class="d">+${d}g</span><small>누적 ${prev}g</small>`; } }
+    const tags = (s.m || []).filter(k => GL[k] && !['wait', 'bloom'].includes(k)).map(k => `<span class="m">${GL[k][0]}</span>`)
+      .concat(s.fl ? [`<span>물줄기 ${FL[s.fl]}</span>`] : []).concat(s.h ? [`<span>높이 ${HT[s.h]}</span>`] : []).concat(s.dur ? [`<span>${esc(s.dur)}</span>`] : []);
+    return `<li class="step"><span class="t">${s.t == null ? '추출 후' : mmss(s.t)}</span><span class="a"><b>${esc(s.a)}</b>${s.d ? `<div class="dd">${esc(s.d)}</div>` : ''}${tags.length ? `<div class="mt">${tags.join('')}</div>` : ''}</span><span class="w">${w}</span></li>`;
+  }).join('');
+  const used = [...new Set(steps.flatMap(s => s.m || []))].filter(k => GL[k]);
+  return `<ol class="steps">
+   ${r.pre ? `<li class="step"><span class="t">준비</span><span class="a">${esc(r.pre)}</span><span class="w"></span></li>` : ''}
+   ${iceG ? `<li class="step"><span class="t">준비</span><span class="a">서버에 얼음 담기</span><span class="w"><span class="d">${iceG}g</span></span></li>` : ''}
+   ${rows}</ol>
+   ${used.length ? `<details class="gl"><summary>이 레시피의 붓는 방식</summary><dl>${used.map(k => `<dt>${GL[k][0]}</dt><dd>${GL[k][1]}</dd>`).join('')}<dt>높이</dt><dd>주둥이에서 커피 표면까지 거리. 높을수록 물살이 세져요.</dd></dl></details>` : ''}`;
+}
+const badgeOf = r => r.mine ? '<span class="badge">내 레시피</span>' : r.edited ? '<span class="badge">직접 수정</span>' : `<span class="badge${r.ver ? ' v' : ''}">${r.ver ? '출처 확인' : '영상·정리본'}</span>`;
+const srcHTML = r => r.src ? `<div class="src">출처: <a href="${r.src[0]}" target="_blank" rel="noopener">${esc(r.src[1])}</a></div>` : '';
+function cardHTML(id) {
+  if (!hasCard(id)) return '';
+  return `<details class="card-img"><summary>한판 요약 카드 보기</summary><img src="${cardSrc(id)}" alt="${esc(R0[id].n)} 요약 카드" loading="lazy"><a class="tbtn" href="${cardSrc(id)}" download="${esc(R0[id].n)}.png">이미지 저장</a>${R[id] !== R0[id] ? '<p class="note">카드는 원래 레시피 기준이에요.</p>' : ''}</details>`;
+}
+
+/* ======================= 오늘 탭 ======================= */
+const Brew = (() => {
+  let st = Object.assign({ drip: 'v60', ice: false }, Store.get('prefs', {}));
+  if (!DRIP[st.drip]) st.drip = 'v60';
+  st.roast = 'auto'; st.rid = null; st.dose = null; st.fb = null;
+  let cur = null;
+  const keep = () => Store.set('prefs', { drip: st.drip, ice: st.ice });
+  const ALIAS = { 1: ['에티오피아', 'ethiopia', '예가체프', '구지', '시다마', '시다모', '하라', '게뎁', '게데오'], 2: ['케냐', 'kenya'], 3: ['르완다', 'rwanda'], 4: ['예멘', 'yemen', '모카'], 5: ['과테말라', 'guatemala', '안티구아'], 6: ['코스타리카', 'costa rica', '타라주'], 7: ['파나마', 'panama', '보케테'], 8: ['콜롬비아', 'colombia', '후일라', '우일라', '나리뇨', '카우카'], 9: ['브라질', 'brazil', '산토스', '세하도'], 10: ['인도네시아', 'indonesia', '만델링', '수마트라', '자바', '토라자'], 11: ['페루', 'peru'], 12: ['온두라스', 'honduras'], 13: ['에콰도르', 'ecuador'] };
+  function parseLocal(text) {
+    const T = text.toLowerCase();
+    let origin = 0; for (const [k, a] of Object.entries(ALIAS)) if (a.some(w => T.includes(w))) { origin = +k; break; }
+    const proc = /무산소|애너로빅|anaerobic|카보닉|발효|이스트|모스토/.test(T) ? 'a' : /내추럴|natural|건식/.test(T) ? 'n' : /허니|honey|펄프드/.test(T) ? 'h' : /습식탈각|wet.?hull/.test(T) ? 'g' : /워시드|washed|수세/.test(T) ? 'w' : '';
+    const variety = Object.keys(VK).filter(k => k.length >= 2 && T.includes(k)).sort((a, b) => b.length - a.length)[0] || '';
+    const roast = /강배전|다크 ?로스트|dark|풀시티|이탈리안|프렌치 로스트|스타벅스/.test(T) ? 'dark' : /중배전|미디엄|medium|시티/.test(T) ? 'medium' : /약배전|라이트|light/.test(T) ? 'light' : '';
+    return { name: text.slice(0, 60), origin, proc, variety, roast, notes: text, decaf: /디카페인|decaf/.test(T), blend: /블렌드|blend/.test(T) };
+  }
+  function drawOpts() {
+    $('drips').innerHTML = Object.entries(DRIP).map(([k, n]) => `<button type="button" class="opt" data-d="${k}" aria-pressed="${st.drip === k}">${n}</button>`).join('');
+    $('opts').innerHTML = [['hot', '핫', !st.ice], ['ice', '아이스', st.ice]].map(([k, n, on]) => `<button type="button" class="opt" data-t="${k}" aria-pressed="${on}">${n}</button>`).join('') +
+      '<span class="gap"></span>' + [['auto', '배전 자동'], ['light', '약배전'], ['medium', '중배전'], ['dark', '강배전']].map(([k, n]) => `<button type="button" class="opt" data-r="${k}" aria-pressed="${st.roast === k}">${n}</button>`).join('');
+    document.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { st.drip = b.dataset.d; st.rid = null; st.dose = null; keep(); drawOpts(); if (cur) show(); });
+    document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { st.ice = b.dataset.t === 'ice'; st.rid = null; st.dose = null; keep(); drawOpts(); if (cur) show(); });
+    document.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { st.roast = b.dataset.r; drawOpts(); if (cur) { cur.p = profile(Object.assign({}, cur.base, st.roast === 'auto' ? {} : { roast: st.roast })); st.dose = null; show(); } });
+  }
+  function setBean(base, note, rid) {
+    cur = { base, note }; cur.p = profile(Object.assign({}, base, st.roast === 'auto' ? {} : { roast: st.roast }));
+    st.rid = rid || null; st.dose = null; st.fb = null; show();
+  }
+  function show() {
+    if (!cur) return;
+    const p = cur.p, list = listFor(st.drip, st.ice);
+    if (!list.length) { $('out').innerHTML = `<p class="note">이 드리퍼·온도에 맞는 레시피가 없어요. 다른 드리퍼를 고르거나 레시피 탭에서 만들어 주세요.</p>`; return; }
+    if (!st.rid || !list.includes(st.rid)) st.rid = list[0];
+    const r = R[st.rid], ice = st.ice, base = doseOf(r, p.roast);
+    if (!st.dose) st.dose = base;
+    const f = st.dose / (r.refDose || base), g = grindFor(p, st.rid, ice), T = tempFor(p, r);
+    let steps = build(r, f), iceG = r.iceG ? sc(r.iceG, f) : 0, total = sc(r.water, f) + (r.bypass ? sc(r.bypass, f) : 0);
+    const conv = ice && !r.ice && !r.bypass;
+    if (conv) { steps = steps.map(s => s.g != null ? Object.assign({}, s, { g: s.g * .6 }) : s); iceG = Math.round(total * .4); total = Math.round(total * .6); }
+    const totalTime = steps.reduce((m, s) => s.t != null ? Math.max(m, s.t) : m, 0);
+    const d = DBY[p.origin], pp = P[p.proc], v = p.vid && VBY[p.vid];
+    const tags = [d ? d[1].split(' ')[0] : (p.blend ? '블렌드' : ''), pp ? pp.n : '', v ? v.n : p.variety, RT[p.roast] + (st.roast === 'auto' ? ' (추정)' : ''), p.decaf ? '디카페인' : ''].filter(Boolean);
+    $('out').innerHTML = `
+    <section class="bean"><div class="hrow"><h2>원두</h2></div>
+     <div class="nm">${esc(p.roaster ? p.roaster + ' ' : '')}${esc(p.name)}</div><div class="tg">${tags.map(esc).join(' · ')}</div>
+     ${p.notes && p.notes !== p.name ? `<div class="tg">${esc(p.notes)}</div>` : ''}${cur.note ? `<div class="note">${esc(cur.note)}</div>` : ''}</section>
+    <section><div class="hrow"><h2>분쇄도</h2><button type="button" class="link" data-go="grind">변환기 열기</button></div>
+     ${grindTiles(g.c)}
+     ${g.adj.length ? `<div class="adj">${g.adj.map(([d, w]) => `<span class="chip">${d > 0 ? '+' + d : d < 0 ? d : '±0'} ${esc(w)}</span>`).join('')}</div>` : ''}
+     ${r.cNote ? `<div class="note">${esc(r.cNote)}</div>` : ''}</section>
+    <section class="rhead">
+     <div class="rtabs" role="group" aria-label="레시피">${list.map(id => `<button type="button" class="opt" data-rid="${id}" aria-pressed="${id === st.rid}">${esc(R[id].n)}</button>`).join('')}</div>
+     <div class="hrow"><h2>${esc(r.n)}${conv ? ' 아이스' : ''}</h2>${badgeOf(r)}</div>
+     <div class="by">${esc(r.by)}</div>
+     <div class="facts">
+      <div class="fact"><span>원두</span><div class="dose"><button type="button" id="dm" aria-label="원두 1g 줄이기">−</button><b>${st.dose}g</b><button type="button" id="dp" aria-label="원두 1g 늘리기">+</button></div></div>
+      <div class="fact"><span>${r.outG ? '받을 양' : r.bypass ? '총 물' : '물'}</span><b>${r.outG ? sc(r.outG, f) : total}g</b></div>
+      <div class="fact"><span>온도</span><b>${T}°C</b></div>
+      <div class="fact"><span>${iceG ? '얼음' : '시간'}</span><b>${iceG ? iceG + 'g' : mmss(totalTime)}</b></div></div>
+     ${r.why ? `<div class="why">${esc(r.why)}${conv ? ' 아이스는 뜨거운 물을 60%만 쓰고 40%는 서버의 얼음으로 채워요.' : ''}</div>` : ''}
+     ${stepsHTML(r, steps, iceG)}
+     ${r.note ? `<p class="tip">${esc(r.note)}</p>` : ''}
+     ${cardHTML(st.rid)}${srcHTML(r)}</section>
+    <section><div class="hrow"><h2>마셔 보니</h2><span class="note">다음에 이 원두를 내릴 때 반영해요</span></div>
+     <div class="fb">${[['sour', '셨어요', '1클릭 곱게'], ['good', '좋았어요', '그대로'], ['bitter', '썼어요', '1클릭 굵게']].map(([k, n, s]) => `<button type="button" data-fb="${k}" aria-pressed="${st.fb === k}">${n}<small>${s}</small></button>`).join('')}</div>
+     <div class="msg" id="fbmsg" role="status"></div></section>`;
+    document.querySelectorAll('#out [data-rid]').forEach(b => b.onclick = () => { st.rid = b.dataset.rid; st.dose = null; show(); });
+    $('dm').onclick = () => { st.dose = Math.max(5, st.dose - 1); show(); };
+    $('dp').onclick = () => { st.dose = Math.min(100, st.dose + 1); show(); };
+    document.querySelectorAll('#out [data-fb]').forEach(b => b.onclick = () => saveBrew(b.dataset.fb, g.c));
+    document.querySelectorAll('#out [data-go]').forEach(b => b.onclick = () => App.tab(b.dataset.go));
+  }
+  function saveBrew(fb, c) {
+    st.fb = fb; const p = cur.p;
+    document.querySelectorAll('#out [data-fb]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.fb === fb)));
+    const hist = Store.get('hist', []);
+    hist.unshift({ key: p.key, name: p.name, roaster: p.roaster || '', origin: p.origin || 0, proc: p.proc || '', variety: p.variety || '', roast: p.roast, decaf: !!p.decaf, blend: !!p.blend, notes: str(p.notes, 200), drip: st.drip, recipe: st.rid, ice: st.ice, dose: st.dose, c, fb, createdAt: Date.now() });
+    if (Store.set('hist', hist.slice(0, 200))) $('fbmsg').textContent = fb === 'good' ? '기록했어요. 다음에도 같은 분쇄도로 알려 줄게요.' : `기록했어요. 다음엔 ${fb === 'sour' ? c - 1 : c + 1}클릭으로 알려 줄게요.`;
+    drawHist();
+  }
+  const FBN = { sour: '셨음', good: '좋음', bitter: '썼음' };
+  function drawHist() {
+    const hist = Store.get('hist', []); $('histsec').hidden = !hist.length;
+    $('hist').innerHTML = hist.slice(0, 12).map((h, i) => { const d = new Date(h.createdAt || 0); return `<li><button type="button" data-h="${i}"><span class="d">${d.getMonth() + 1}/${d.getDate()}</span><span class="h">${esc(h.name)}</span><span class="r">${h.c}클릭 · ${FBN[h.fb] || ''}</span></button></li>`; }).join('');
+    $('hist').querySelectorAll('[data-h]').forEach(b => b.onclick = () => { const h = hist[+b.dataset.h]; if (!h) return; if (DRIP[h.drip]) st.drip = h.drip; st.ice = !!h.ice; drawOpts(); setBean(h, '지난 기록에서 불러왔어요.', R[h.recipe] ? h.recipe : null); top(); });
+  }
+  const top = () => { try { $('out').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { } };
+  function init() {
+    drawOpts(); drawHist();
+    $('beanlist').innerHTML = BEANS.map(b => `<option value="${esc(labelOf(b))}">`).join('');
+    $('q').addEventListener('input', () => { $('msg').textContent = ''; });
+    $('ask').addEventListener('submit', e => {
+      e.preventDefault(); const text = $('q').value.trim();
+      if (!text) { $('msg').textContent = '원두 이름이나 봉투 문구를 적어 주세요.'; $('q').focus(); return; }
+      const hit = BEANS.find(b => labelOf(b) === text) || BEANS.find(b => b.name === text);
+      if (hit) setBean(hit, '언스페셜티 원두 정보 그대로 썼어요.'); else setBean(parseLocal(text), '적어 준 단어로 원두를 파악했어요. 산지·가공·배전이 다르면 위 칩으로 바꿔 주세요.');
+      top();
+    });
+    const ex = BEANS.find(b => b.origin === 1 && b.proc === 'w') || BEANS[0];
+    if (ex) setBean(ex, '예시 원두예요. 위에 내 원두를 적어 보세요.');
+  }
+  return { init, setBean, show, pick(id) { st.rid = id; st.dose = null; if (cur) show(); }, refresh: () => { if (cur) show(); }, setPrefs(drip, ice) { if (DRIP[drip]) st.drip = drip; st.ice = !!ice; keep(); drawOpts(); } };
+})();
+
+/* ======================= 레시피 탭 ======================= */
+const Recipes = (() => {
+  let rs = { drip: 'all', tag: 'all', q: '', id: null, dose: null, roast: 'light' }, ED = null, DELASK = false;
+  const TAGS = ['입문', '간편', '핫', '아이스', '손님', '원액', '게이샤', '강배전', '고운분쇄', '1인분', '단맛'];
+  const body = () => $('rbody');
+  function draw() {
+    if (ED) return drawEditor();
+    if (rs.id && R[rs.id]) return drawDetail();
+    rs.id = null;
+    const q = rs.q.trim().toLowerCase();
+    const ids = ORDER.filter(id => { const r = R[id]; return (rs.drip === 'all' || r.drip.includes(rs.drip)) && (rs.tag === 'all' || (rs.tag === '아이스' ? r.ice : rs.tag === '핫' ? !r.ice : (r.tags || []).includes(rs.tag))) && (!q || (r.n + ' ' + r.by).toLowerCase().includes(q)); });
+    const hidden = Store.get('hidden', []).filter(id => R0[id]);
+    body().innerHTML = `
+     <div class="row" role="group" aria-label="드리퍼">${[['all', '전체']].concat(Object.entries(DRIP)).map(([k, n]) => `<button type="button" class="opt" data-rd="${k}" aria-pressed="${rs.drip === k}">${n}</button>`).join('')}</div>
+     <div class="row" role="group" aria-label="태그">${['all'].concat(TAGS).map(k => `<button type="button" class="opt sm" data-rt="${k}" aria-pressed="${rs.tag === k}">${k === 'all' ? '모든 태그' : k}</button>`).join('')}</div>
+     <div class="box"><input id="rq" type="search" placeholder="레시피·바리스타 이름 검색" value="${esc(rs.q)}" aria-label="레시피 검색"></div>
+     <div class="hrow"><h2>레시피 ${ids.length}개</h2><button type="button" class="tbtn" id="rnew">새 레시피</button></div>
+     <ul class="rlist">${ids.map(id => { const r = R[id], dose = doseOf(r, 'light'); return `<li><button type="button" data-open="${id}">
+      ${hasCard(id) ? `<img class="rthumb" src="${cardSrc(id)}" alt="" loading="lazy">` : '<span class="rthumb ph">☕</span>'}
+      <span class="rtxt"><span class="rn">${esc(r.n)}${r.ice ? '<span class="badge ice">아이스</span>' : ''}${badgeOf(r)}</span>
+      <span class="rb">${esc(r.by)}</span>
+      <span class="rf">${r.drip.map(k => DRIP[k]).join(', ')} · ${dose}g · ${r.outG ? '받기 ' + r.outG : '물 ' + (r.water + (r.bypass || 0))}g · ${r.tempRoast ? r.tempRoast.light : r.temp}°C · 코만단테 ${baseC(r, 'light')}</span></span></button></li>`; }).join('') || '<li class="empty">조건에 맞는 레시피가 없어요.</li>'}</ul>
+     ${hidden.length ? `<details class="set"><summary>숨긴 기본 레시피 ${hidden.length}개</summary><ul class="rlist">${hidden.map(id => `<li class="hidrow"><span>${esc(R0[id].n)}</span><button type="button" class="tbtn" data-restore="${id}">되돌리기</button></li>`).join('')}</ul></details>` : ''}`;
+    body().querySelectorAll('[data-rd]').forEach(b => b.onclick = () => { rs.drip = b.dataset.rd; draw(); });
+    body().querySelectorAll('[data-rt]').forEach(b => b.onclick = () => { rs.tag = b.dataset.rt; draw(); });
+    $('rq').oninput = e => { rs.q = e.target.value; const pos = e.target.selectionStart; draw(); const n = $('rq'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) { } };
+    body().querySelectorAll('[data-open]').forEach(b => b.onclick = () => open(b.dataset.open));
+    body().querySelectorAll('[data-restore]').forEach(b => b.onclick = () => { Store.set('hidden', Store.get('hidden', []).filter(x => x !== b.dataset.restore)); applyRecipes(); draw(); toast('되돌렸어요.'); });
+    $('rnew').onclick = () => { ED = { id: null, data: blankForm() }; draw(); };
+  }
+  function open(id) { rs.id = id; rs.dose = null; rs.roast = 'light'; DELASK = false; draw(); try { $('paneRec').scrollIntoView({ block: 'start' }); } catch (e) { } }
+  function drawDetail() {
+    const r = R[rs.id], p = profile({ roast: rs.roast }); p.taste = [3, 3, 3];
+    const base = doseOf(r, rs.roast); if (!rs.dose) rs.dose = base;
+    const f = rs.dose / (r.refDose || base), c = baseC(r, rs.roast), T = tempFor(p, r), steps = build(r, f);
+    const total = sc(r.water, f) + (r.bypass ? sc(r.bypass, f) : 0), totalTime = steps.reduce((m, s) => s.t != null ? Math.max(m, s.t) : m, 0);
+    const isBuiltin = !!R0[rs.id];
+    body().innerHTML = `
+    <button type="button" class="back" id="rback">← 레시피 목록</button>
+    <section class="rhead">
+     <div class="hrow"><h2>${esc(r.n)}</h2>${badgeOf(r)}</div>
+     <div class="by">${esc(r.by)} · ${r.drip.map(k => DRIP[k]).join(', ')}${r.ice ? ' · 아이스' : ''}</div>
+     ${cardHTML(rs.id)}
+     <div class="tools"><button type="button" class="tbtn" id="redit">수정</button><button type="button" class="tbtn" id="rcopy">복사해서 새로</button>${r.edited ? '<button type="button" class="tbtn" id="rrevert">원래대로</button>' : ''}<button type="button" class="tbtn danger" id="rdel">${isBuiltin ? '숨기기' : '삭제'}</button></div>
+     ${DELASK ? `<div class="confirm" role="alert"><span>${isBuiltin ? '목록에서 숨겨요. 나중에 되돌릴 수 있어요.' : '이 레시피를 지울까요? 되돌릴 수 없어요.'}</span><button type="button" class="tbtn danger" id="rdelok">${isBuiltin ? '숨기기' : '삭제'}</button><button type="button" class="tbtn" id="rdelno">취소</button></div>` : ''}
+     <div class="row" role="group" aria-label="배전도">${Object.entries(RT).map(([k, n]) => `<button type="button" class="opt" data-rr="${k}" aria-pressed="${rs.roast === k}">${n}</button>`).join('')}</div>
+     <div class="facts">
+      <div class="fact"><span>원두</span><div class="dose"><button type="button" id="rdm" aria-label="원두 1g 줄이기">−</button><b>${rs.dose}g</b><button type="button" id="rdp" aria-label="원두 1g 늘리기">+</button></div></div>
+      <div class="fact"><span>${r.outG ? '받을 양' : r.bypass ? '총 물' : '물'}</span><b>${r.outG ? sc(r.outG, f) : total}g</b></div>
+      <div class="fact"><span>온도</span><b>${T}°C</b></div>
+      <div class="fact"><span>${r.iceG ? '얼음' : '시간'}</span><b>${r.iceG ? sc(r.iceG, f) + 'g' : mmss(totalTime)}</b></div></div>
+     ${grindTiles(c, c !== r.c ? '배전 반영' : '레시피 기준')}
+     ${r.cNote ? `<div class="note">${esc(r.cNote)}</div>` : ''}
+     ${r.why ? `<div class="why">${esc(r.why)}</div>` : ''}
+     ${stepsHTML(r, steps, r.iceG ? sc(r.iceG, f) : 0)}
+     ${r.note ? `<p class="tip">${esc(r.note)}</p>` : ''}${srcHTML(r)}
+    </section>
+    <button type="button" class="useit" id="ruse">이 레시피를 내 원두에 맞추기</button>`;
+    $('rback').onclick = () => { rs.id = null; DELASK = false; draw(); };
+    body().querySelectorAll('[data-rr]').forEach(b => b.onclick = () => { rs.roast = b.dataset.rr; rs.dose = null; drawDetail(); });
+    $('rdm').onclick = () => { rs.dose = Math.max(5, rs.dose - 1); drawDetail(); };
+    $('rdp').onclick = () => { rs.dose = Math.min(100, rs.dose + 1); drawDetail(); };
+    $('ruse').onclick = () => useRecipe(rs.id);
+    $('redit').onclick = () => { ED = { id: rs.id, data: toForm(rs.id) }; draw(); };
+    $('rcopy').onclick = () => { const d = toForm(rs.id); d.n = (d.n + ' 복사본').slice(0, 30); ED = { id: null, data: d }; draw(); };
+    const rv = $('rrevert'); if (rv) rv.onclick = () => { const m = Store.get('myRecipes', {}); delete m['ov_' + rs.id]; Store.set('myRecipes', m); applyRecipes(); drawDetail(); toast('원래 레시피로 되돌렸어요.'); };
+    $('rdel').onclick = () => { DELASK = true; drawDetail(); };
+    const ok = $('rdelok'); if (ok) ok.onclick = () => {
+      if (isBuiltin) { const h = Store.get('hidden', []); h.push(rs.id); Store.set('hidden', [...new Set(h)]); toast('숨겼어요.'); }
+      else { const m = Store.get('myRecipes', {}); delete m[rs.id]; Store.set('myRecipes', m); toast('지웠어요.'); }
+      DELASK = false; rs.id = null; applyRecipes(); draw(); };
+    const no = $('rdelno'); if (no) no.onclick = () => { DELASK = false; drawDetail(); };
+  }
+  function useRecipe(id) {
+    const r = R[id]; const p = Store.get('prefs', {}); const drip = r.drip.includes(p.drip) ? p.drip : r.drip[0];
+    Brew.setPrefs(drip, r.ice); App.tab('brew'); Brew.pick(id);
+  }
+
+  /* ---------- 편집 ---------- */
+  const tIn = s => s == null ? '' : mmss(s);
+  function parseTime(v) { v = String(v || '').trim(); if (v === '') return NaN; const m = v.match(/^(\d{1,2}):(\d{2})$/); if (m) return +m[1] * 60 + (+m[2]); return /^\d+$/.test(v) ? +v : NaN; }
+  function blankForm() { return { n: '', by: '', drip: [rs.drip !== 'all' ? rs.drip : 'v60'], ice: false, dose: 20, water: 300, temp: 93, c: 24, bypass: 0, tempRoast: null, fixedTemp: false, why: '', pre: '', note: '', cNote: '', srcUrl: '', srcName: '', tags: [],
+    steps: [{ t: 0, g: 40, a: '뜸', d: '', m: ['bloom', 'spiral'], fl: 'mid', h: 'mid', dur: '' }, { t: 40, g: 300, a: '본 추출', d: '', m: ['spiral'], fl: 'mid', h: 'mid', dur: '' }, { t: 180, g: null, a: '끝', d: '', m: ['wait'], fl: '', h: '', dur: '' }] }; }
+  function toForm(id) { const r = R[id]; return { n: r.n, by: r.by, drip: r.drip.slice(), ice: r.ice, dose: r.dose, water: r.water, temp: r.temp, c: r.c, bypass: r.bypass || 0, tempRoast: r.tempRoast ? Object.assign({}, r.tempRoast) : null, doseRoast: r.doseRoast, cRoast: r.cRoast, refDose: r.refDose, iceG: r.iceG, outG: r.outG, noRoastGrind: r.noRoastGrind,
+    fixedTemp: r.fixedTemp, why: r.why, pre: r.pre, note: r.note, cNote: r.cNote, srcUrl: r.src ? r.src[0] : '', srcName: r.src ? r.src[1] : '', tags: (r.tags || []).slice(), ver: r.ver, mine: r.mine,
+    steps: r.steps.map(s => Object.assign({}, s, { m: s.m.slice() })) }; }
+  const v = id => { const el = $(id); return el ? el.value : ''; };
+  function readForm() {
+    const d = ED.data; d.n = v('e_n').trim(); d.by = v('e_by').trim(); d.ice = $('e_ice').checked;
+    d.dose = v('e_dose'); d.water = v('e_water'); d.temp = v('e_temp'); d.c = v('e_c'); d.bypass = v('e_bypass');
+    d.tempRoast = $('e_troast').checked ? { light: v('e_tl'), medium: v('e_tm'), dark: v('e_td') } : null;
+    d.fixedTemp = $('e_fixed').checked; d.why = v('e_why').trim(); d.pre = v('e_pre').trim(); d.note = v('e_note').trim(); d.cNote = v('e_cnote').trim(); d.srcUrl = v('e_srcu').trim(); d.srcName = v('e_srcn').trim();
+    d.steps.forEach((s, i) => { s.tRaw = v('s_t_' + i); s.gRaw = v('s_g_' + i); s.a = v('s_a_' + i).trim(); s.d = v('s_d_' + i).trim(); s.fl = v('s_fl_' + i); s.h = v('s_h_' + i); s.dur = v('s_dur_' + i).trim(); });
+  }
+  const optSel = (map, val, blank) => `<option value="">${blank}</option>` + Object.entries(map).map(([k, n]) => `<option value="${k}"${k === val ? ' selected' : ''}>${n}</option>`).join('');
+  function drawEditor() {
+    const d = ED.data, tv = s => s.tRaw != null ? s.tRaw : tIn(s.t), gv = s => s.gRaw != null ? s.gRaw : (s.g == null ? '' : Math.round(s.g)), tr = d.tempRoast;
+    body().innerHTML = `
+    <button type="button" class="back" id="eback">← 취소하고 돌아가기</button>
+    <section class="ed"><h2>${ED.id ? '레시피 수정' : '새 레시피'}</h2>
+     ${ED.id && R0[ED.id] ? '<p class="note">기본 레시피를 수정하면 내 버전으로 바뀌어요. 언제든 "원래대로"로 되돌릴 수 있어요.</p>' : ''}
+     <div class="f"><label for="e_n">이름</label><input id="e_n" maxlength="30" value="${esc(d.n)}" placeholder="내 V60 레시피"></div>
+     <div class="f"><label for="e_by">만든 사람·설명</label><input id="e_by" maxlength="60" value="${esc(d.by)}" placeholder="유튜브 ○○ 채널"></div>
+     <div><div class="lbl">드리퍼</div><div class="mchips">${Object.entries(DRIP).map(([k, n]) => `<button type="button" data-edrip="${k}" aria-pressed="${d.drip.includes(k)}">${n}</button>`).join('')}</div></div>
+     <label class="chk"><input type="checkbox" id="e_ice"${d.ice ? ' checked' : ''}> 아이스 전용</label>
+     <div class="three"><div class="f"><label for="e_dose">원두 g</label><input id="e_dose" type="number" inputmode="decimal" value="${esc(d.dose)}"></div>
+      <div class="f"><label for="e_water">물 g</label><input id="e_water" type="number" inputmode="numeric" value="${esc(d.water)}"></div>
+      <div class="f"><label for="e_c">코만단테</label><input id="e_c" type="number" inputmode="numeric" value="${esc(d.c)}"></div></div>
+     <div class="two"><div class="f"><label for="e_temp">물 온도 °C</label><input id="e_temp" type="number" inputmode="numeric" value="${esc(d.temp)}"></div>
+      <div class="f"><label for="e_bypass">추출 후 섞는 물 g</label><input id="e_bypass" type="number" inputmode="numeric" value="${esc(d.bypass || '')}" placeholder="없으면 비워요"></div></div>
+     <label class="chk"><input type="checkbox" id="e_troast"${tr ? ' checked' : ''}> 배전도마다 온도 다르게</label>
+     <div class="three" id="e_trow"${tr ? '' : ' hidden'}>${[['e_tl', '약배전', 'light'], ['e_tm', '중배전', 'medium'], ['e_td', '강배전', 'dark']].map(([i, n, k]) => `<div class="f"><label for="${i}">${n}</label><input id="${i}" type="number" value="${esc(tr ? tr[k] : d.temp)}"></div>`).join('')}</div>
+     <label class="chk"><input type="checkbox" id="e_fixed"${d.fixedTemp ? ' checked' : ''}> 온도 고정 (배전도·디카페인에 따라 자동으로 낮추지 않기)</label>
+     <div class="f"><label for="e_why">이 레시피의 원리</label><textarea id="e_why" maxlength="400">${esc(d.why)}</textarea></div>
+     <div class="f"><label for="e_pre">시작 전 준비</label><textarea id="e_pre" maxlength="240" placeholder="필터 린싱, 얼음 준비 등">${esc(d.pre)}</textarea></div>
+     <div class="hrow"><h2>단계</h2><span class="cnt">시간은 0:45처럼, 물은 누적 g</span></div>
+     ${d.steps.map((s, i) => `<div class="srow">
+      <div class="sh"><span>${i + 1}단계</span><span class="btns"><button type="button" data-sup="${i}" aria-label="위로">↑</button><button type="button" data-sdown="${i}" aria-label="아래로">↓</button><button type="button" data-sdel="${i}" aria-label="단계 지우기">✕</button></span></div>
+      <div class="two"><div class="f"><label for="s_t_${i}">시작 시간</label><input id="s_t_${i}" inputmode="numeric" value="${esc(tv(s))}" placeholder="0:45 (비우면 추출 후)"></div>
+       <div class="f"><label for="s_g_${i}">${s.plus ? '섞는 물 g' : '누적 물 g'}</label><input id="s_g_${i}" type="number" inputmode="numeric" value="${esc(gv(s))}" placeholder="안 부으면 비워요"></div></div>
+      <div class="f"><label for="s_a_${i}">제목</label><input id="s_a_${i}" maxlength="40" value="${esc(s.a)}"></div>
+      <div class="f"><label for="s_d_${i}">설명</label><textarea id="s_d_${i}" maxlength="260">${esc(s.d)}</textarea></div>
+      <div><div class="lbl">붓는 방식</div><div class="mchips">${Object.entries(GL).map(([k, g]) => `<button type="button" data-sm="${i}:${k}" aria-pressed="${s.m.includes(k)}">${g[0]}</button>`).join('')}</div></div>
+      <div class="three"><div class="f"><label for="s_fl_${i}">물줄기</label><select id="s_fl_${i}">${optSel(FL, s.fl, '없음')}</select></div>
+       <div class="f"><label for="s_h_${i}">높이</label><select id="s_h_${i}">${optSel(HT, s.h, '없음')}</select></div>
+       <div class="f"><label for="s_dur_${i}">붓는 시간</label><input id="s_dur_${i}" maxlength="20" value="${esc(s.dur)}" placeholder="10초"></div></div></div>`).join('')}
+     <div class="tools"><button type="button" class="tbtn" id="e_addstep">단계 추가</button></div>
+     <div class="f"><label for="e_note">팁·변형</label><textarea id="e_note" maxlength="400">${esc(d.note)}</textarea></div>
+     <div class="f"><label for="e_cnote">분쇄도 메모</label><textarea id="e_cnote" maxlength="200">${esc(d.cNote)}</textarea></div>
+     <div class="two"><div class="f"><label for="e_srcn">출처 이름</label><input id="e_srcn" maxlength="40" value="${esc(d.srcName)}"></div>
+      <div class="f"><label for="e_srcu">출처 링크</label><input id="e_srcu" type="url" inputmode="url" value="${esc(d.srcUrl)}" placeholder="https://"></div></div>
+     <div class="err" id="e_err" role="alert"></div>
+     <button type="button" class="go" id="e_save">저장</button></section>`;
+    const re = fn => () => { readForm(); fn(); drawEditor(); };
+    $('eback').onclick = () => { ED = null; draw(); };
+    body().querySelectorAll('[data-edrip]').forEach(b => b.onclick = re(() => { const k = b.dataset.edrip, a = ED.data.drip, i = a.indexOf(k); if (i >= 0) a.splice(i, 1); else a.push(k); }));
+    $('e_troast').onchange = () => { $('e_trow').hidden = !$('e_troast').checked; };
+    body().querySelectorAll('[data-sm]').forEach(b => b.onclick = re(() => { const [i, k] = b.dataset.sm.split(':'), m = ED.data.steps[+i].m, j = m.indexOf(k); if (j >= 0) m.splice(j, 1); else m.push(k); }));
+    body().querySelectorAll('[data-sup]').forEach(b => b.onclick = re(() => { const i = +b.dataset.sup, a = ED.data.steps; if (i > 0) [a[i - 1], a[i]] = [a[i], a[i - 1]]; }));
+    body().querySelectorAll('[data-sdown]').forEach(b => b.onclick = re(() => { const i = +b.dataset.sdown, a = ED.data.steps; if (i < a.length - 1) [a[i + 1], a[i]] = [a[i], a[i + 1]]; }));
+    body().querySelectorAll('[data-sdel]').forEach(b => b.onclick = re(() => { const a = ED.data.steps; if (a.length > 1) a.splice(+b.dataset.sdel, 1); }));
+    $('e_addstep').onclick = re(() => { ED.data.steps.push({ t: null, tRaw: '', g: null, gRaw: '', a: '', d: '', m: [], fl: 'mid', h: 'mid', dur: '' }); });
+    body().querySelectorAll('input,textarea,select').forEach(el => el.addEventListener('input', () => { $('e_err').textContent = ''; }));
+    $('e_save').onclick = save;
+  }
+  const numIn = (x, a, b) => { const n = +x; return String(x).trim() !== '' && Number.isFinite(n) && n >= a && n <= b ? n : null; };
+  function save() {
+    readForm(); const d = ED.data, err = m => { $('e_err').textContent = m; $('e_err').scrollIntoView({ block: 'center' }); };
+    if (!d.n) return err('이름을 적어 주세요.');
+    if (!d.drip.length) return err('드리퍼를 하나 이상 골라 주세요.');
+    const dose = numIn(d.dose, 5, 100), water = numIn(d.water, 30, 1200), temp = numIn(d.temp, 60, 100), c = numIn(d.c, 5, 40);
+    if (dose == null) return err('원두는 5~100g 사이로 넣어 주세요.');
+    if (water == null) return err('물은 30~1200g 사이로 넣어 주세요.');
+    if (temp == null) return err('물 온도는 60~100°C 사이로 넣어 주세요.');
+    if (c == null) return err('코만단테 클릭은 5~40 사이로 넣어 주세요.');
+    const bypass = String(d.bypass).trim() === '' ? 0 : numIn(d.bypass, 0, 600); if (bypass == null) return err('섞는 물은 0~600g 사이로 넣거나 비워 주세요.');
+    let tempRoast = null; if (d.tempRoast) { tempRoast = {}; for (const [k, n] of [['light', '약배전'], ['medium', '중배전'], ['dark', '강배전']]) { const x = numIn(d.tempRoast[k], 60, 100); if (x == null) return err(n + ' 온도를 60~100°C 사이로 넣어 주세요.'); tempRoast[k] = x; } }
+    if (d.srcUrl && !okUrl(d.srcUrl)) return err('출처 링크는 https://로 시작하는 주소로 넣어 주세요.');
+    const steps = []; let lastT = -1, lastG = 0;
+    for (let i = 0; i < d.steps.length; i++) {
+      const s = d.steps[i], no = (i + 1) + '단계';
+      if (!s.a) return err(no + ' 제목을 적어 주세요.');
+      const t = String(s.tRaw).trim() === '' ? null : parseTime(s.tRaw);
+      if (t !== null && !Number.isFinite(t)) return err(no + ' 시간은 0:45나 45처럼 적어 주세요.');
+      if (t !== null && t > 900) return err(no + ' 시간은 15분 안으로 넣어 주세요.');
+      if (t !== null && t < lastT) return err(no + ' 시간이 앞 단계보다 빨라요.');
+      const g = String(s.gRaw).trim() === '' ? null : numIn(s.gRaw, 0, 1200);
+      if (String(s.gRaw).trim() !== '' && g == null) return err(no + ' 물 양은 숫자로 넣어 주세요.');
+      if (t === null && !s.plus && g != null) return err(no + '는 시간이 없어요. 물을 붓는 단계엔 시간을 넣어 주세요.');
+      if (!s.plus && g != null) { if (g < lastG) return err(no + ' 누적 물이 앞 단계보다 적어요.'); if (g > water) return err(no + ` 누적 물(${g}g)이 전체 물(${water}g)보다 많아요.`); lastG = g; }
+      if (t !== null) lastT = t;
+      steps.push({ t, g, a: s.a, d: s.d, m: s.m.filter(k => GL[k]), fl: FL[s.fl] ? s.fl : '', h: HT[s.h] ? s.h : '', dur: s.dur, plus: !!s.plus });
+    }
+    const doc = { n: d.n, by: d.by, drip: d.drip, ice: d.ice, dose, water, temp, c, bypass, tempRoast, doseRoast: d.doseRoast, cRoast: d.cRoast, refDose: d.refDose, iceG: d.iceG, outG: d.outG, noRoastGrind: d.noRoastGrind, fixedTemp: d.fixedTemp,
+      why: d.why, pre: d.pre, note: d.note, cNote: d.cNote, src: d.srcUrl ? [d.srcUrl, d.srcName] : null, tags: d.tags, ver: false, steps, added: today() };
+    const m = Store.get('myRecipes', {}); let key, openId;
+    if (!ED.id) { doc.mine = true; key = 'u_' + Date.now().toString(36); openId = key; }
+    else if (R0[ED.id]) { doc.edited = true; doc.base = ED.id; key = 'ov_' + ED.id; openId = ED.id; }
+    else { doc.mine = !!d.mine; key = ED.id; openId = ED.id; }
+    m[key] = doc; if (!Store.set('myRecipes', m)) return;
+    applyRecipes(); ED = null; rs.id = openId; rs.dose = null; draw(); toast('저장했어요.');
+  }
+  return { draw, open, useRecipe };
+})();

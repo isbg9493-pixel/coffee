@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="오늘의 커피">
+<meta name="theme-color" content="#F4F3EE" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1A1411" media="(prefers-color-scheme: dark)">
+<title>오늘의 커피</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="img/icon-192.png">
+<link rel="icon" href="img/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+ <h1>오늘의 커피</h1>
+ <div class="date" id="date"></div>
+</header>
+<p class="msg bad" id="loadErr" hidden></p>
+
+<!-- 오늘: 원두 → 분쇄도·레시피 -->
+<div class="pane" id="paneBrew" role="tabpanel" aria-labelledby="tab-brew">
+ <form class="ask" id="ask" novalidate>
+  <div><label class="lbl" for="q">오늘 내릴 원두</label>
+   <div class="box"><input id="q" list="beanlist" maxlength="120" autocomplete="off" placeholder="원두 이름이나 봉투 문구 (예: 에티오피아 구지 워시드)"><datalist id="beanlist"></datalist></div></div>
+  <div><div class="lbl">드리퍼</div><div class="row" id="drips" role="group" aria-label="드리퍼"></div></div>
+  <div><div class="lbl">온도와 배전</div><div class="row" id="opts" role="group" aria-label="핫, 아이스, 배전도"></div></div>
+  <button type="submit" class="go">레시피 보기</button>
+  <div class="msg" id="msg" role="status"></div>
+ </form>
+ <main id="out" class="stack"></main>
+ <section id="histsec" hidden><div class="hrow"><h2>내린 기록</h2></div><ul class="hist" id="hist"></ul></section>
+</div>
+
+<!-- 레시피 -->
+<div class="pane" id="paneRec" role="tabpanel" aria-labelledby="tab-rec" hidden><div id="rbody" class="stack"></div></div>
+
+<!-- 분쇄도 -->
+<div class="pane" id="paneGrind" role="tabpanel" aria-labelledby="tab-grind" hidden>
+ <section class="conv">
+  <div class="hrow"><h2>분쇄도 변환기</h2><span class="cnt">그라인더 설정을 다른 그라인더로</span></div>
+  <div><div class="lbl">계산 방식</div><div class="row" id="g_mode" role="group" aria-label="계산 방식"></div><p class="note" id="g_modeh"></p></div>
+  <div class="gsel">
+   <div class="f"><label for="g_from">기준 그라인더</label><select id="g_from"></select></div>
+   <button type="button" class="swap" id="g_swap" aria-label="서로 바꾸기">⇄</button>
+   <div class="f"><label for="g_to">바꿀 그라인더</label><select id="g_to"></select></div>
+  </div>
+  <div class="ginfo"><span id="g_fromi"></span><span id="g_toi"></span></div>
+  <div class="cv"><label for="g_in" id="g_inl">설정값</label><div class="in"><button type="button" id="g_minus" aria-label="한 칸 곱게">−</button><input id="g_in" type="text" inputmode="decimal" maxlength="6"><button type="button" id="g_plus" aria-label="한 칸 굵게">+</button><span class="u" id="g_inu"></span></div><span class="h" id="g_inh"></span></div>
+  <div class="res"><span class="k" id="g_ton"></span><span class="v" id="g_out"></span><span class="h" id="g_outh"></span></div>
+  <div class="err" id="g_err" role="alert"></div>
+  <div><div class="lbl">모든 그라인더로 보면</div><ul class="glist" id="g_all"></ul></div>
+  <div><div class="lbl">이 굵기가 맞는 추출</div><div class="bands" id="g_bands"></div></div>
+  <p class="note">K-Ultra와 EK43은 공식 환산표가 없어요. 첫 추출 뒤 맛으로 1~2클릭 맞춰 주세요. 고른 방식은 레시피 화면의 K-Ultra 값에도 똑같이 적용돼요.</p>
+ </section>
+</div>
+
+<!-- 취향 테스트 -->
+<div class="pane" id="paneQuiz" role="tabpanel" aria-labelledby="tab-quiz" hidden>
+ <div class="hrow"><h2>나의 커피 유형</h2><span class="cnt">13문항 · 1분</span></div>
+ <div id="quizBody" class="stack"></div>
+</div>
+
+<!-- 맛지도 -->
+<div class="pane" id="paneMap" role="tabpanel" aria-labelledby="tab-map" hidden>
+ <p class="lead">산지와 가공방식에 따라 달라지는 바디·산미·향</p>
+ <div class="stats" id="mstats"></div>
+ <div id="map"></div>
+ <div class="belt"><span>북회귀선</span><span>커피 벨트</span><span>남회귀선</span></div>
+ <div class="bar"><div class="row" id="mrchips" aria-label="대륙"></div><div class="row" id="mpchips" aria-label="가공방식"></div></div>
+ <div id="mlist"></div>
+ <details class="set"><summary>가공방식 한눈에 보기</summary><div class="pg" id="mguide"></div></details>
+ <details class="set" id="mvg"><summary>품종별 맛 보기</summary><div class="pg" id="mvguide"></div></details>
+ <button class="go" id="mfab" type="button">원두 기록하기</button>
+</div>
+
+<!-- 카페 -->
+<div class="pane" id="paneCafe" role="tabpanel" aria-labelledby="tab-cafe" hidden>
+ <div class="hrow"><h2>커피 맛집</h2><span class="cnt">안스타 카페투어·레시피 영상 기준</span></div>
+ <div id="cafeBody" class="stack"></div>
+</div>
+
+<details class="set backup"><summary>백업·복원</summary>
+ <p class="note">기록·내 레시피·카페 표시는 이 기기(브라우저)에만 저장돼요. 기기를 바꿀 땐 백업 파일로 옮겨 주세요.</p>
+ <div class="tools"><button type="button" class="tbtn" id="bk_out">백업 파일 저장</button><label class="tbtn" for="bk_in">백업 불러오기</label><input class="vh" id="bk_in" type="file" accept="application/json,.json"></div>
+</details>
+<footer id="foot"></footer>
+</div>
+
+<nav class="tabbar" role="tablist" aria-label="화면">
+ <button type="button" role="tab" id="tab-brew" aria-controls="paneBrew" aria-selected="true"><span class="ic">☕</span>오늘</button>
+ <button type="button" role="tab" id="tab-rec" aria-controls="paneRec" aria-selected="false"><span class="ic">📋</span>레시피</button>
+ <button type="button" role="tab" id="tab-grind" aria-controls="paneGrind" aria-selected="false"><span class="ic">⚙︎</span>분쇄도</button>
+ <button type="button" role="tab" id="tab-quiz" aria-controls="paneQuiz" aria-selected="false"><span class="ic">✦</span>취향</button>
+ <button type="button" role="tab" id="tab-map" aria-controls="paneMap" aria-selected="false"><span class="ic">🌍</span>맛지도</button>
+ <button type="button" role="tab" id="tab-cafe" aria-controls="paneCafe" aria-selected="false"><span class="ic">📍</span>카페</button>
+</nav>
+
+<dialog id="dlg" aria-labelledby="dlgt">
+<form class="sheet" id="frm" method="dialog" novalidate>
+ <h2 id="dlgt">원두 기록하기</h2>
+ <div class="f"><label for="f-origin">산지</label><select id="f-origin"></select></div>
+ <div class="f" id="f-otherwrap" hidden><label for="f-other">산지 이름</label><input id="f-other" maxlength="40" placeholder="엘살바도르"></div>
+ <div class="f"><label for="f-proc">가공방식</label><select id="f-proc"></select></div>
+ <div class="f"><label for="f-roaster">로스터리</label><input id="f-roaster" maxlength="40" autocomplete="off"></div>
+ <div class="f"><label for="f-name">원두 이름</label><input id="f-name" maxlength="80" autocomplete="off"></div>
+ <div class="f"><label for="f-var">품종</label><input id="f-var" maxlength="40" list="varlist" autocomplete="off"><datalist id="varlist"></datalist></div>
+ <div class="two"><div class="f"><label for="f-date">마신 날</label><input id="f-date" type="date"></div><div class="f"><span class="lbl">내 별점</span><div class="stars" id="f-stars" role="radiogroup" aria-label="별점"></div></div></div>
+ <div class="f"><label for="f-memo">메모</label><textarea id="f-memo" maxlength="300" placeholder="산미가 밝고 끝맛에 복숭아 향"></textarea></div>
+ <div class="err" id="f-err" role="alert"></div>
+ <div class="acts"><button type="button" class="tbtn" id="f-cancel">취소</button><button type="submit" class="go">저장</button></div>
+</form>
+</dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js" defer></script>
+<script src="js/core.js" defer></script>
+<script src="js/grind.js" defer></script>
+<script src="js/brew.js" defer></script>
+<script src="js/quiz.js" defer></script>
+<script src="js/map.js" defer></script>
+<script src="js/cafes.js" defer></script>
+<script src="js/app.js" defer></script>
+</body>
+</html>
