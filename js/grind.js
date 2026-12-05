@@ -18,7 +18,7 @@ function kParse(v) { v = String(v).trim(); const m = v.match(/^(\d{1,2})(?:\.(\d
 const num = v => String(v).trim() === '' ? NaN : +v;
 const GR = {
   comandante: { n: '코만단테 C40', u: '클릭', d: 1, lo: 0, hi: 50, info: () => '1클릭 30μm, 최대 50클릭', toC: v => v, fromC: c => c, fmt: v => String(Math.round(v)), parse: num, hint: () => '영점(완전히 닫은 상태)에서 연 클릭 수' },
-  kultra: { n: '1Zpresso K-Ultra', u: '숫자.클릭', d: 1, lo: 0, hi: 130, info: () => GMODE === 'meas' ? '영상 실측 비교 기준 (23클릭 ≈ 6.8)' : GMODE === 'axis' ? '1클릭 20μm, 최대 100클릭' : '추출 방식별 권장 범위로 환산', toC: cOfK, fromC: kOfF, fmt: v => kFmt(Math.round(v)), parse: kParse, hint: v => { const k = Math.round(v); return `숫자 ${Math.floor(k / 10)}에서 ${k % 10}클릭 더 (영점부터 ${k}클릭)`; } },
+  kultra: { n: '1Zpresso K-Ultra', u: '숫자.클릭', d: 1, lo: 0, hi: 120, info: () => (GMODE === 'meas' ? '영상 실측 비교 기준 (23클릭 ≈ 6.8)' : GMODE === 'axis' ? '1클릭 20μm' : '추출 방식별 권장 범위로 환산') + ', 최대 120클릭(12.0)', toC: cOfK, fromC: kOfF, fmt: v => kFmt(Math.round(v)), parse: kParse, hint: v => { const k = Math.round(v); return `숫자 ${Math.floor(k / 10)}에서 ${k % 10}클릭 더 (영점부터 ${k}클릭)`; } },
   ek43: { n: '말코닉 EK43', u: '다이얼', d: .5, lo: 0, hi: 16, info: () => '가이드북 대응값 기준, 다이얼 0~16', toC: cOfEk, fromC: ekOfF, fmt: v => (Math.round(v * 2) / 2).toFixed(1), parse: num, hint: () => '다이얼 눈금 (0.5 단위로 반올림)' },
   micron: { n: '입자 크기 (μm)', u: 'μm', d: 30, info: () => GMODE === 'meas' ? '영상 실측값 사이를 이은 추정' : '코만단테 클릭 × 30μm', toC: cOfUm, fromC: umOf, fmt: v => String(Math.round(v / 10) * 10), parse: num, hint: () => '가루 크기 중간값 기준 대략값' } };
 function grFmt(id, c) { const g = GR[id], v = g.fromC(c); if (g.lo != null && v < g.lo) return g.lo + ' 미만'; if (g.hi != null && v > g.hi) return g.hi + ' 초과'; return g.fmt(v); }
