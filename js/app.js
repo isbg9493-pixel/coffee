@@ -29,6 +29,7 @@ const App = (() => {
     }
     applyRecipes(); initGrind(); Brew.init(); Quiz.init();
     ready = true; tab(Store.get('tab', 'brew'));
+    RX.listen(p => { tab('rec'); Recipes.importText(p); if (p) toast('영상 자막을 받았어요. 확인하고 저장해 주세요.'); });
     $('foot').innerHTML = `원두 정보: <a href="${MK_URL}" target="_blank" rel="noopener">언스페셜티</a> ${esc(BEANS_META.updated)} 기준 판매 중 ${onSale().length}개 + 지난 원두 ${BEANS.length - onSale().length}개 · 레시피 ${Object.keys(R0).length}개 · 카페 ${CN}곳<br>분쇄도 근거: K-Ultra는 입자 분석기 실측 비교(코만단테 23 ≈ 6.8, 40 ≈ 12.0), 코만단테 클릭당 약 30μm, EK43 대응값(「홈카페 졸업 가이드북」), 영상 실측 비교. 레시피·카페는 안스타 유튜브 영상과 공개 자료를 정리했어요.`;
     $('bk_out').onclick = () => { const blob = new Blob([JSON.stringify(Store.dump(), null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `오늘의커피-백업-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
     $('bk_in').onchange = async e => { const f = e.target.files && e.target.files[0]; if (!f) return; try { Store.load(JSON.parse(await f.text())); toast('백업을 불러왔어요. 새로고침할게요.'); setTimeout(() => location.reload(), 900); } catch (x) { toast('이 파일은 오늘의 커피 백업이 아니에요.'); } e.target.value = ''; };

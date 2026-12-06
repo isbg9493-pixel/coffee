@@ -298,3 +298,10 @@ body.noscroll{overflow:hidden}
 .tnote{font-size:13px;line-height:1.55;background:var(--bg);border-left:3px solid var(--accent);padding:8px 10px;border-radius:0 10px 10px 0;margin:8px 0}
 .tnote b{color:var(--accent);margin-right:4px}
 .fact small{display:block;font-size:11px;color:var(--accent);font-weight:500}
+
+/* 영상으로 추가 */
+.irow{display:flex;gap:6px;align-items:center}.irow input{flex:1;min-width:0}
+.itext{min-height:180px;font-size:13px;line-height:1.55}
+.isteps{margin:6px 0 10px;padding-left:20px;font-size:13px;color:var(--sub);line-height:1.6}
+.bmlink{display:inline-block;padding:8px 14px;border-radius:999px;background:var(--accent);color:#fff;text-decoration:none;font-weight:700;font-size:14px}
+.hrow .tools{display:flex;gap:6px}

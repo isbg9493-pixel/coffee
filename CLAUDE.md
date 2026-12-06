@@ -11,6 +11,7 @@ GitHub Pages로 배포: https://isbg9493-pixel.github.io/coffee/ (main 브랜치
 - `js/brew.js` — 레시피 엔진(배전·가공·디카페인·피드백 반영), 오늘 탭, 레시피 탭(목록·상세·편집)
 - `js/quiz.js` — 4축 취향 테스트(B/D·F/S·C/W·R/E) → 유형 이름, 원두·레시피 추천
 - `js/map.js` — 맛지도(d3 + world-atlas CDN), 2026 핫한 농장 카드, 마셔본 원두 기록
+- `js/rx.js` — 영상으로 레시피 추가: "☕ 커피앱으로 보내기" 북마클릿(유튜브에서 자막 받아 앱 `#rx`로 postMessage, 유튜브 origin만 받음) + 붙여넣은 스크립트(■ 제목/링크 형식 포함) 규칙 기반 파싱 → 레시피 편집 폼
 - `js/cafes.js` — 커피 맛집 리스트, 가볼래요/가봤어요, 직접 추가
 - `js/app.js` — 탭 이동, 데이터 로드, 백업·복원
 - `data/*.json` — 생성 파일. 직접 고치지 말고 `tools/`의 파이썬을 고친 뒤 다시 생성

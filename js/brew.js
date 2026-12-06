@@ -309,7 +309,50 @@ const Recipes = (() => {
   let rs = { drip: 'all', tag: 'all', taste: 'all', q: '', id: null, dose: null, roast: 'light' }, ED = null, DELASK = false;
   const TAGS = ['입문', '간편', '핫', '아이스', '손님', '원액', '게이샤', '강배전', '고운분쇄', '1인분', '단맛'];
   const body = () => $('rbody');
+  /* ---------- 영상으로 추가: 자막 → 레시피 편집 폼 ---------- */
+  let IMP = null;
+  function drawImport() {
+    const bm = RX.bookmarklet();
+    body().innerHTML = `
+    <button type="button" class="back" id="iback">← 레시피 목록</button>
+    <section class="ed imp"><h2>영상으로 레시피 추가</h2>
+     <p class="note">유튜브 자막을 읽어서 원두·물·온도·분쇄도·붓는 단계를 자동으로 채워 줘요. 채운 뒤 편집 화면에서 확인하고 저장하면 돼요.</p>
+     <div class="f"><label for="i_url">영상 링크</label><div class="irow"><input id="i_url" type="url" inputmode="url" placeholder="https://youtu.be/…" value="${esc(IMP.url || '')}"><a class="tbtn" id="i_open" target="_blank" rel="noopener">유튜브 열기</a></div></div>
+     <ol class="isteps">
+      <li>"유튜브 열기"로 영상을 열고, 북마크의 <b>☕ 커피앱으로 보내기</b>를 눌러요 → 이 화면으로 자막이 바로 들어와요.</li>
+      <li>또는 <b>스크립트 추출</b> 북마클릿으로 복사한 글을 아래에 붙여넣어도 돼요 (■ 제목 · 링크 형식 그대로 OK).</li></ol>
+     <div class="f"><label for="i_text">자막·스크립트</label><textarea id="i_text" class="itext" placeholder="여기에 붙여넣기">${esc(IMP.text || '')}</textarea></div>
+     <div class="tools"><button type="button" class="tbtn" id="i_paste">클립보드에서 붙여넣기</button><button type="button" class="go" id="i_go">자동으로 채우기</button></div>
+     <div class="err" id="i_err" role="alert"></div>
+     <details class="set bmk"><summary>☕ 커피앱으로 보내기 북마크 만들기</summary>
+      <p class="note"><b>맥·PC:</b> 아래 버튼을 북마크바로 끌어다 놓으면 끝이에요.</p>
+      <p><a class="bmlink" id="i_bm" href="#">☕ 커피앱으로 보내기</a></p>
+      <p class="note"><b>아이폰·아이패드 사파리:</b> ① 아무 페이지나 북마크 추가 → 이름을 "☕ 커피앱으로 보내기"로 ② 아래 "코드 복사" → ③ 북마크 편집에서 주소를 지우고 붙여넣기. 유튜브 앱 말고 사파리에서 영상을 열고 주소창에 북마크 이름을 쳐서 실행해요.</p>
+      <div class="tools"><button type="button" class="tbtn" id="i_copy">코드 복사</button></div>
+      <p class="note">앱(GitHub Pages)이 유튜브 자막을 직접 받으면 브라우저가 막아요. 그래서 유튜브 화면에서 자막을 받아 이 앱으로 넘겨 주는 방식이에요. 자막은 클립보드에도 같이 복사돼요.</p></details>
+    </section>`;
+    const setOpen = () => { const u = $('i_url').value.trim(); $('i_open').href = /^https:\/\//.test(u) ? linkOf(u) : 'https://www.youtube.com/'; };
+    setOpen(); $('i_url').oninput = () => { IMP.url = $('i_url').value; setOpen(); };
+    $('i_text').oninput = () => { IMP.text = $('i_text').value; };
+    $('i_bm').setAttribute('href', bm); $('i_bm').onclick = e => { e.preventDefault(); toast('클릭 말고 북마크바로 끌어다 놓아 주세요.'); };
+    $('i_copy').onclick = async () => { try { await navigator.clipboard.writeText(bm); toast('북마클릿 코드를 복사했어요.'); } catch (e) { $('i_err').textContent = '복사가 막혔어요. 북마크바로 끌어다 놓는 방법을 써 주세요.'; } };
+    $('i_paste').onclick = async () => { try { const t = await navigator.clipboard.readText(); if (t) { $('i_text').value = IMP.text = t; const u = RX.unwrap(t).url; if (u && !$('i_url').value) { $('i_url').value = IMP.url = u; setOpen(); } } } catch (e) { $('i_err').textContent = '클립보드를 못 읽었어요. 입력칸을 길게 눌러 붙여넣어 주세요.'; } };
+    $('i_go').onclick = () => runImport();
+    $('iback').onclick = () => { IMP = null; draw(); };
+  }
+  function runImport(meta) {
+    const text = IMP.text || '', url = (IMP.url || '').trim();
+    const r = RX.parse(text, Object.assign({ url: /^https:\/\//.test(url) ? url : '' }, meta || IMP.meta || {}));
+    if (r.empty) { const e = $('i_err'); if (e) e.textContent = '자막이 너무 짧아요. 영상 자막(스크립트)을 붙여넣어 주세요.'; return; }
+    IMP = null; ED = { id: null, data: r.form, from: r.found.join(' · ') + (r.more ? ` · 영상 ${r.more + 1}개 중 첫 번째만 읽었어요` : '') }; draw();
+    try { $('paneRec').scrollIntoView({ block: 'start' }); } catch (e) { }
+  }
+  function importText(p) {
+    IMP = { url: p ? p.url : '', text: p ? p.text : '', meta: p ? { title: p.title, author: p.author, url: p.url } : null }; ED = null; rs.id = null;
+    if (p && p.text) runImport(IMP.meta); else draw();
+  }
   function draw() {
+    if (IMP) return drawImport();
     if (ED) return drawEditor();
     if (rs.id && R[rs.id]) return drawDetail();
     rs.id = null;
@@ -321,7 +364,7 @@ const Recipes = (() => {
      <div class="row" role="group" aria-label="맛">${[['all', '모든 맛']].concat(Object.entries(TASTE).filter(([k]) => k !== 'bal')).map(([k, n]) => `<button type="button" class="opt sm" data-rta="${k}" aria-pressed="${rs.taste === k}">${n}</button>`).join('')}</div>
      <div class="row" role="group" aria-label="태그">${['all'].concat(TAGS).map(k => `<button type="button" class="opt sm" data-rt="${k}" aria-pressed="${rs.tag === k}">${k === 'all' ? '모든 태그' : k}</button>`).join('')}</div>
      <div class="box"><input id="rq" type="search" placeholder="레시피·바리스타 이름 검색" value="${esc(rs.q)}" aria-label="레시피 검색"></div>
-     <div class="hrow"><h2>레시피 ${ids.length}개</h2><button type="button" class="tbtn" id="rnew">새 레시피</button></div>
+     <div class="hrow"><h2>레시피 ${ids.length}개</h2><span class="tools"><button type="button" class="tbtn" id="rimp">영상으로 추가</button><button type="button" class="tbtn" id="rnew">새 레시피</button></span></div>
      <ul class="rlist">${ids.map(id => { const r = R[id], dose = doseOf(r, 'light'); return `<li><button type="button" data-open="${id}">
       ${hasCard(id) ? `<img class="rthumb" src="${cardSrc(id)}" data-big="${cardSrc(id)}" data-alt="${esc(r.n)}" alt="${esc(r.n)} 카드 크게 보기" loading="lazy">` : '<span class="rthumb ph">☕</span>'}
       <span class="rtxt"><span class="rn">${esc(r.n)}${r.ice ? '<span class="badge ice">아이스</span>' : ''}${badgeOf(r)}</span>
@@ -335,6 +378,7 @@ const Recipes = (() => {
     body().querySelectorAll('[data-open]').forEach(b => b.onclick = () => open(b.dataset.open));
     body().querySelectorAll('[data-restore]').forEach(b => b.onclick = () => { Store.set('hidden', Store.get('hidden', []).filter(x => x !== b.dataset.restore)); applyRecipes(); draw(); toast('되돌렸어요.'); });
     $('rnew').onclick = () => { ED = { id: null, data: blankForm() }; draw(); };
+    $('rimp').onclick = () => { IMP = { url: '', text: '' }; draw(); };
   }
   function open(id) { rs.id = id; rs.dose = null; rs.roast = 'light'; DELASK = false; draw(); try { $('paneRec').scrollIntoView({ block: 'start' }); } catch (e) { } }
   function drawDetail() {
@@ -406,6 +450,7 @@ const Recipes = (() => {
     body().innerHTML = `
     <button type="button" class="back" id="eback">← 취소하고 돌아가기</button>
     <section class="ed"><h2>${ED.id ? '레시피 수정' : '새 레시피'}</h2>
+     ${ED.from ? `<div class="tnote"><b>자막에서 읽은 값</b> ${esc(ED.from)}. 숫자·시간을 영상과 비교해서 고친 뒤 저장해 주세요.</div>` : ''}
      ${ED.id && R0[ED.id] ? '<p class="note">기본 레시피를 수정하면 내 버전으로 바뀌어요. 언제든 "원래대로"로 되돌릴 수 있어요.</p>' : ''}
      <div class="f"><label for="e_n">이름</label><input id="e_n" maxlength="30" value="${esc(d.n)}" placeholder="내 V60 레시피"></div>
      <div class="f"><label for="e_by">만든 사람·설명</label><input id="e_by" maxlength="60" value="${esc(d.by)}" placeholder="유튜브 ○○ 채널"></div>
@@ -490,5 +535,5 @@ const Recipes = (() => {
     m[key] = doc; if (!Store.set('myRecipes', m)) return;
     applyRecipes(); ED = null; rs.id = openId; rs.dose = null; draw(); toast('저장했어요.');
   }
-  return { draw, open, useRecipe };
+  return { draw, open, useRecipe, importText };
 })();
