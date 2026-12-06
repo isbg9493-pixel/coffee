@@ -195,14 +195,67 @@ const Brew = (() => {
       <a class="link sm" href="${esc(linkOf(PICK.url))}" target="_blank" rel="noopener">언스페셜티 월픽 상품 보기 →</a></details>`;
     el.querySelectorAll('[data-wp]').forEach(x => x.onclick = () => { const b = BEANS.find(m => m.pid === +x.dataset.wp); if (b) { setBean(b, `${PICK.label} 원두예요.`); top(); } });
   }
+  /* ---------- 원두 검색 드롭다운: 글자를 칠 때마다 원두 DB에서 바로 찾아 보여 줘요 ---------- */
+  const NORM = [[/게샤/g, '게이샤'], [/에얼룸/g, '에어룸'], [/가샤/g, '게이샤'], [/내츄럴/g, '내추럴'], [/워쉬드/g, '워시드'], [/무산소/g, '애너로빅'], [/디카프/g, '디카페인']];
+  const norm = s => NORM.reduce((t, [a, b]) => t.replace(a, b), String(s || '').toLowerCase()).replace(/[\s·,()\[\]/._-]+/g, '');
+  let HAY = null, dd = { list: [], i: -1 };
+  const hayOf = b => HAY.get(b) || '';
+  function buildHay() {
+    HAY = new Map(BEANS.map(b => { const d = DBY[b.origin], p = P[b.proc]; return [b, norm([b.roaster, b.name, b.variety, b.notes, d ? d[1] : '', p ? p.n : '', b.decaf ? '디카페인' : '', b.blend ? '블렌드' : '', b.pk, isPick(b) ? PICK.label + '월픽' : ''].join(' '))]; }));
+  }
+  function search(text) {
+    if (!HAY) buildHay();
+    const toks = String(text).split(/\s+/).map(norm).filter(Boolean); if (!toks.length) return [];
+    const nameN = b => norm(b.roaster + b.name), whole = norm(text);
+    return BEANS.filter(b => toks.every(t => hayOf(b).includes(t))).map(b => {
+      const nm = nameN(b); let s = 0;
+      if (nm.includes(whole)) s += 20; if (norm(b.name).startsWith(toks[0]) || norm(b.roaster).startsWith(toks[0])) s += 10;
+      s += toks.filter(t => nm.includes(t)).length * 3; if (isPick(b)) s += 6; if (b.sold) s -= 8;
+      return { b, s };
+    }).sort((x, y) => y.s - x.s).map(x => x.b);
+  }
+  function mark(str, toks) {
+    let h = esc(str); toks.forEach(t => { if (t.length < 1) return; const re = new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'); h = h.replace(re, m => `<mark>${m}</mark>`); }); return h;
+  }
+  function drawDrop() {
+    const ul = $('qdrop'), q = $('q'), text = q.value.trim();
+    const all = text ? search(text) : []; dd.list = all.slice(0, 8); if (dd.i >= dd.list.length) dd.i = dd.list.length - 1;
+    if (!text) { ul.hidden = true; q.setAttribute('aria-expanded', 'false'); return; }
+    const toks = [...new Set(text.split(/\s+/).filter(Boolean).flatMap(t => [t, NORM.reduce((x, [r, w]) => x.replace(r, w), t)]))].map(t => esc(t));
+    ul.innerHTML = dd.list.map((b, i) => { const d = DBY[b.origin], p = P[b.proc]; return `<li role="option" id="qo${i}" aria-selected="${i === dd.i}" data-qi="${i}" class="${b.sold ? 'sold' : ''}">
+      <span class="qr"><span>${mark(b.roaster, toks)}</span>${wpBadge(b)}</span><span class="qn">${mark(b.name, toks)}</span>
+      <span class="qm">${esc([d ? d[1].split(' ')[0] : (b.blend ? '블렌드' : ''), p ? p.n : '', b.variety, b.decaf ? '디카페인' : ''].filter(Boolean).join(' · '))}${b.notes ? ' — ' + mark(b.notes, toks) : ''}</span></li>`; }).join('')
+      + (all.length > dd.list.length ? `<li class="qmore" aria-hidden="true">${all.length - dd.list.length}개 더 있어요. 단어를 더 넣어 보세요.</li>` : '')
+      + (!all.length ? `<li class="qmore" aria-hidden="true">DB에 없는 원두예요. 그대로 "레시피 보기"를 누르면 적은 단어로 산지·가공을 잡아 줄게요.</li>` : '');
+    ul.hidden = false; q.setAttribute('aria-expanded', 'true');
+    if (dd.i >= 0) q.setAttribute('aria-activedescendant', 'qo' + dd.i); else q.removeAttribute('aria-activedescendant');
+  }
+  const closeDrop = () => { $('qdrop').hidden = true; $('q').setAttribute('aria-expanded', 'false'); dd.i = -1; };
+  function choose(b) {
+    $('q').value = labelOf(b); closeDrop(); $('msg').textContent = '';
+    setBean(b, b.sold ? (b.notes ? '지금은 몰에서 안 팔지만 예전 정보 그대로 썼어요.' : '지난 월픽 원두예요. 컵노트는 상품명에서 산지·가공만 읽었어요.') : isPick(b) ? `${PICK.label} 원두예요.` : '언스페셜티 원두 정보 그대로 썼어요.');
+    $('q').blur(); top();
+  }
+  function initDrop() {
+    const q = $('q'), ul = $('qdrop'); HAY = null;
+    q.addEventListener('input', () => { $('msg').textContent = ''; dd.i = -1; drawDrop(); });
+    q.addEventListener('focus', () => { if (q.value.trim()) drawDrop(); });
+    q.addEventListener('keydown', e => {
+      if (ul.hidden || !dd.list.length) { if (e.key === 'Escape') closeDrop(); return; }
+      if (e.key === 'ArrowDown') { e.preventDefault(); dd.i = (dd.i + 1) % dd.list.length; drawDrop(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); dd.i = dd.i <= 0 ? dd.list.length - 1 : dd.i - 1; drawDrop(); }
+      else if (e.key === 'Enter' && dd.i >= 0) { e.preventDefault(); choose(dd.list[dd.i]); }
+      else if (e.key === 'Escape') { e.preventDefault(); closeDrop(); }
+    });
+    /* pointerdown에서 고르면 입력칸 blur보다 먼저 처리돼요 */
+    ul.addEventListener('pointerdown', e => { const li = e.target.closest('[data-qi]'); if (!li) return; e.preventDefault(); const b = dd.list[+li.dataset.qi]; if (b) choose(b); });
+    document.addEventListener('pointerdown', e => { if (!e.target.closest('.qwrap')) closeDrop(); });
+  }
   function init() {
     drawOpts(); drawHist();
-    const rank = b => isPick(b) ? 0 : b.sold ? 2 : 1, bl = BEANS.slice().sort((a, b) => rank(a) - rank(b));
-    $('beanlist').innerHTML = bl.map(b => `<option value="${esc(labelOf(b))}">${isPick(b) ? esc(PICK.label) : b.sold ? esc((b.pk ? b.pk + ' · ' : '') + '판매 종료') : ''}</option>`).join('');
-    drawPick();
-    $('q').addEventListener('input', () => { $('msg').textContent = ''; });
+    drawPick(); initDrop();
     $('ask').addEventListener('submit', e => {
-      e.preventDefault(); const text = $('q').value.trim();
+      e.preventDefault(); closeDrop(); const text = $('q').value.trim();
       if (!text) { $('msg').textContent = '원두 이름이나 봉투 문구를 적어 주세요.'; $('q').focus(); return; }
       const hit = BEANS.find(b => labelOf(b) === text) || BEANS.find(b => b.name === text);
       if (hit) setBean(hit, hit.sold ? (hit.notes ? '지금은 몰에서 안 팔지만 예전 정보 그대로 썼어요.' : '지난 월픽 원두예요. 컵노트는 상품명에서 산지·가공만 읽었어요.') : '언스페셜티 원두 정보 그대로 썼어요.'); else setBean(parseLocal(text), '적어 준 단어로 원두를 파악했어요. 산지·가공·배전이 다르면 위 칩으로 바꿔 주세요.');

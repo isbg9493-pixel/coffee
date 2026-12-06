@@ -275,3 +275,16 @@ body.noscroll{overflow:hidden}
 .ktab{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}
 .ktab th,.ktab td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left}
 .ktab th{color:var(--sub);font-weight:500;font-size:12px}
+
+/* 원두 검색 드롭다운 */
+.qwrap{position:relative}
+.qdrop{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:30;margin:0;padding:4px;list-style:none;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px rgba(40,25,15,.18);max-height:min(60vh,440px);overflow-y:auto;-webkit-overflow-scrolling:touch}
+.qdrop li[data-qi]{display:flex;flex-direction:column;gap:1px;padding:9px 10px;border-radius:10px;cursor:pointer}
+.qdrop li[data-qi]+li[data-qi]{border-top:1px solid var(--line)}
+.qdrop li[aria-selected="true"],.qdrop li[data-qi]:hover{background:var(--bg)}
+.qdrop .qr{font-size:12px;color:var(--sub);display:flex;align-items:center;flex-wrap:wrap}
+.qdrop .qn{font-size:15px;color:var(--ink);line-height:1.35}
+.qdrop .qm{font-size:12px;color:var(--mute);line-height:1.4}
+.qdrop li.sold .qn{color:var(--sub)}
+.qdrop mark{background:none;color:var(--accent);font-weight:700}
+.qdrop .qmore{font-size:12px;color:var(--sub);padding:8px 10px}

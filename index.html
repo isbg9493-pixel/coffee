@@ -28,7 +28,8 @@
 <div class="pane" id="paneBrew" role="tabpanel" aria-labelledby="tab-brew">
  <form class="ask" id="ask" novalidate>
   <div><label class="lbl" for="q">오늘 내릴 원두</label>
-   <div class="box"><input id="q" list="beanlist" maxlength="120" autocomplete="off" placeholder="원두 이름이나 봉투 문구 (예: 에티오피아 구지 워시드)"><datalist id="beanlist"></datalist></div></div>
+   <div class="qwrap"><div class="box"><input id="q" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="qdrop" placeholder="원두 이름·로스터리·컵노트 (예: 구지 워시드, 블랙문)"></div>
+   <ul class="qdrop" id="qdrop" role="listbox" aria-label="원두 검색 결과" hidden></ul></div></div>
   <div id="wpick"></div>
   <div><div class="lbl">드리퍼</div><div class="row" id="drips" role="group" aria-label="드리퍼"></div></div>
   <div><div class="lbl">온도와 배전</div><div class="row" id="opts" role="group" aria-label="핫, 아이스, 배전도"></div></div>
