@@ -83,5 +83,14 @@ for n, d, yt in [("오멜라스", "에티오피아 맛집, 원두 1g으로 맛 �
                  ("사이펀커피랩", "고노·멜리타·하리오 드리퍼 이야기", "jRAj0EBeQ6E")]:
     add(n, "레시피 영상", "지역은 지도에서 확인", d, yt, "로스터리")
 
+# ── 메뉴·리뷰 요약 (INFO) ──
+# m: [메뉴, 가격("" = 모름), "시그니처"|"대표"|""], hi/lo: 좋았다는 평·아쉽다는 평 요약(원문 복사 금지), src: 출처 링크, asof: 조사 시점
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from cafe_info import INFO
+for c in C:
+    i = INFO.get(c["n"])
+    if i: c.update({k: v for k, v in i.items() if v})
+miss = [n for n in INFO if n not in {c["n"] for c in C}]
+assert not miss, ("INFO 이름이 리스트에 없음", miss)
 json.dump(C, open("data/cafes.json", "w"), ensure_ascii=False, separators=(",", ":"))
 print(len(C))
