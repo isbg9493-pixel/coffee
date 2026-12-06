@@ -142,8 +142,9 @@ const Brew = (() => {
     const tags = [d ? d[1].split(' ')[0] : (p.blend ? '블렌드' : ''), pp ? pp.n : '', v ? v.n : p.variety, RT[p.roast] + (st.roast === 'auto' ? ' (추정)' : ''), p.decaf ? '디카페인' : ''].filter(Boolean);
     $('out').innerHTML = `
     <section class="bean"><div class="hrow"><h2>원두</h2></div>
-     <div class="nm">${esc(p.roaster ? p.roaster + ' ' : '')}${esc(p.name)}</div><div class="tg">${tags.map(esc).join(' · ')}</div>
-     ${p.notes && p.notes !== p.name ? `<div class="tg">${esc(p.notes)}</div>` : ''}${cur.note ? `<div class="note">${esc(cur.note)}</div>` : ''}</section>
+     <div class="nm">${esc(p.roaster ? p.roaster + ' ' : '')}${esc(p.name)}${wpBadge(cur.base)}</div><div class="tg">${tags.map(esc).join(' · ')}</div>
+     ${p.notes && p.notes !== p.name ? `<div class="tg">${esc(p.notes)}</div>` : ''}${cur.note ? `<div class="note">${esc(cur.note)}</div>` : ''}
+     ${cur.base && cur.base.buy ? `<a class="link sm" href="${esc(linkOf(buyUrl(cur.base)))}" target="_blank" rel="noopener">${isPick(cur.base) ? `${esc(PICK.label)} 상품 보기 →` : '언스페셜티에서 보기 →'}</a>` : ''}</section>
     <section><div class="hrow"><h2>분쇄도</h2><button type="button" class="link" data-go="grind">변환기 열기</button></div>
      ${grindTiles(g.c)}
      ${g.adj.length ? `<div class="adj">${g.adj.map(([d, w]) => `<span class="chip">${d > 0 ? '+' + d : d < 0 ? d : '±0'} ${esc(w)}</span>`).join('')}</div>` : ''}
@@ -185,9 +186,20 @@ const Brew = (() => {
     $('hist').querySelectorAll('[data-h]').forEach(b => b.onclick = () => { const h = hist[+b.dataset.h]; if (!h) return; if (DRIP[h.drip]) st.drip = h.drip; st.ice = !!h.ice; drawOpts(); setBean(h, '지난 기록에서 불러왔어요.', R[h.recipe] ? h.recipe : null); top(); });
   }
   const top = () => { try { $('out').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { } };
+  function drawPick() {
+    const el = $('wpick'); if (!el) return;
+    if (!pickOn()) { el.innerHTML = ''; return; }
+    const bs = BEANS.filter(isPick);
+    el.innerHTML = `<details class="wpick"><summary><span class="badge wp">${esc(PICK.label)}</span> ${esc(PICK.roaster || '')} 원두 ${bs.length}개 <small>${esc((PICK.from || '').slice(5).replace('-', '/'))}~${esc((PICK.to || '').slice(5).replace('-', '/'))}</small></summary>
+      <div class="wplist">${bs.map(b => `<button type="button" class="fbean" data-wp="${b.pid}">${esc(b.name)}<span>${esc(b.notes || '레시피 보기')} →</span></button>`).join('')}</div>
+      <a class="link sm" href="${esc(linkOf(PICK.url))}" target="_blank" rel="noopener">언스페셜티 월픽 상품 보기 →</a></details>`;
+    el.querySelectorAll('[data-wp]').forEach(x => x.onclick = () => { const b = BEANS.find(m => m.pid === +x.dataset.wp); if (b) { setBean(b, `${PICK.label} 원두예요.`); top(); } });
+  }
   function init() {
     drawOpts(); drawHist();
-    $('beanlist').innerHTML = BEANS.map(b => `<option value="${esc(labelOf(b))}">`).join('');
+    const bl = BEANS.slice().sort((a, b) => isPick(b) - isPick(a));
+    $('beanlist').innerHTML = bl.map(b => `<option value="${esc(labelOf(b))}">${isPick(b) ? esc(PICK.label) : ''}</option>`).join('');
+    drawPick();
     $('q').addEventListener('input', () => { $('msg').textContent = ''; });
     $('ask').addEventListener('submit', e => {
       e.preventDefault(); const text = $('q').value.trim();

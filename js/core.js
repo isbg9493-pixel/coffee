@@ -120,8 +120,14 @@ function profile(o) {
 }
 
 /* ---------- 원두 카탈로그 ---------- */
-let BEANS = [], BEANS_META = {};
-const beanObj = a => ({ pid: a[0], roaster: a[1], name: a[2], origin: a[3], proc: a[4], variety: a[5], notes: a[6], decaf: !!a[7], blend: !!a[8] });
+let BEANS = [], BEANS_META = {}, PICK = null;
+/* 월픽: 기간(from~to)이 지나면 자동으로 표시 안 함 (갱신이 밀려도 지난 월픽이 남지 않게) */
+const pickOn = () => !!(PICK && PICK.label && (!PICK.to || today() <= PICK.to) && (!PICK.from || today() >= PICK.from));
+const beanObj = a => ({ pid: a[0], roaster: a[1], name: a[2], origin: a[3], proc: a[4], variety: a[5], notes: a[6], decaf: !!a[7], blend: !!a[8], wp: !!a[9], buy: a[10] || a[0] });
+const isPick = b => !!(b && b.wp && pickOn());
+const wpBadge = b => isPick(b) ? `<span class="badge wp">${esc(PICK.label)}</span>` : '';
+const linkOf = u => typeof u === 'string' && /^https:\/\/[^\s"'<>]+$/.test(u) ? u : MK_URL;
+const buyUrl = b => b && b.buy ? `https://unspecialty.com/product/detail.html?product_no=${encodeURIComponent(b.buy)}` : MK_URL;
 const labelOf = b => `${b.roaster} ${b.name}`;
 const MK_URL = 'https://unspecialty.com/product/all_beans.html?cate_no=85';
 

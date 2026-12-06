@@ -54,6 +54,7 @@ a{color:inherit}
 .acts .tbtn,.acts .go{flex:1}
 .confirm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;background:var(--soft);border-radius:12px;padding:10px 12px}
 .badge{font-size:11px;border-radius:999px;padding:1px 8px;border:1px solid var(--line);color:var(--sub);white-space:nowrap;font-family:var(--body);font-weight:500}
+.badge.wp{color:#fff;background:var(--accent);border-color:var(--accent);margin-left:6px;vertical-align:2px}
 .badge.v{color:var(--ok);border-color:currentColor}.badge.ice{color:#2a78d6;border-color:currentColor}
 
 /* 원두·분쇄도 */
@@ -260,3 +261,12 @@ body.noscroll{overflow:hidden}
 .fbean{border:1px solid var(--line);background:transparent;border-radius:10px;padding:6px 10px;text-align:left;font-size:12px;line-height:1.4;display:flex;flex-direction:column}
 .fbean span{color:var(--accent);font-size:11px}
 .farm .bact{margin-top:auto;padding-top:6px}
+
+/* 월픽 */
+.wpick{border:1px dashed var(--accent);border-radius:12px;padding:8px 10px;font-size:13px}
+.wpick summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.wpick summary::-webkit-details-marker{display:none}
+.wpick summary .badge.wp{margin-left:0}
+.wpick small{color:var(--sub)}
+.wplist{display:flex;flex-direction:column;gap:4px;margin:8px 0 4px}
+.link.sm{font-size:12px;display:inline-flex;align-items:center}

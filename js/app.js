@@ -22,7 +22,7 @@ const App = (() => {
     try {
       const [rec, beans, cafes, farms] = await Promise.all([loadJSON('data/recipes.json'), loadJSON('data/beans.json'), loadJSON('data/cafes.json'), loadJSON('data/farms.json').catch(() => null)]);
       rec.forEach(r => { const c = cleanRecipe(r, r.id); if (c) R0[r.id] = c; });
-      BEANS = beans.beans.map(beanObj); BEANS_META = { updated: beans.updated, source: beans.source };
+      BEANS = beans.beans.map(beanObj); BEANS_META = { updated: beans.updated, source: beans.source }; PICK = beans.pick || null;
       Cafes.init(cafes); CN = cafes.length; TasteMap.setFarms(farms);
     } catch (e) {
       $('loadErr').hidden = false; $('loadErr').textContent = '데이터를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요. (파일을 직접 열면 안 되고 GitHub Pages 주소로 열어야 해요)'; console.error(e); return;

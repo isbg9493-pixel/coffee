@@ -87,10 +87,10 @@ const Quiz = (() => {
       ${axisBar('B 밝은 산미', '깊은 바디 D', r.v.bd)}${axisBar('F 꽃·차 향', '달콤 고소 S', r.v.fs)}${axisBar('C 깔끔', '발효·과즙 W', r.v.cw)}${axisBar('R 정성 루틴', '간편 E', r.v.re)}
      </section>
      <section><div class="hrow"><h2>추천 원두</h2><span class="cnt">언스페셜티 ${esc(BEANS_META.updated || '')} 기준</span></div>
-      <ul class="blist">${beans.map(({ b, x }) => { const d = DBY[b.origin], pp = P[b.proc]; return `<li><div class="bn">${esc(b.roaster)} · ${esc(b.name)}</div>
+      <ul class="blist">${beans.map(({ b, x }) => { const d = DBY[b.origin], pp = P[b.proc]; return `<li><div class="bn">${esc(b.roaster)} · ${esc(b.name)}${wpBadge(b)}</div>
        <div class="tg">${[d ? d[1].split(' ')[0] : (b.blend ? '블렌드' : ''), pp ? pp.n : '', b.variety, b.decaf ? '디카페인' : ''].filter(Boolean).map(esc).join(' · ')}</div>
        <div class="notes">${esc(b.notes)}</div>
-       <div class="bact"><button type="button" class="tbtn" data-brew="${b.pid}">이 원두로 레시피 보기</button><a class="tbtn" href="${MK_URL}" target="_blank" rel="noopener">언스페셜티</a></div></li>`; }).join('')}</ul></section>
+       <div class="bact"><button type="button" class="tbtn" data-brew="${b.pid}">이 원두로 레시피 보기</button><a class="tbtn" href="${esc(linkOf(buyUrl(b)))}" target="_blank" rel="noopener">${isPick(b) ? '월픽 상품' : '언스페셜티'}</a></div></li>`; }).join('')}</ul></section>
      <section><div class="hrow"><h2>추천 레시피</h2><span class="cnt">${esc(DRIP[r.drip])} · ${r.ice >= .75 ? '아이스' : r.ice <= .25 ? '핫' : '핫·아이스'}</span></div>
       <ul class="rlist">${recs.map(id => `<li><button type="button" data-rec="${id}">${hasCard(id) ? `<img class="rthumb" src="${cardSrc(id)}" data-big="${cardSrc(id)}" data-alt="${esc(R[id].n)}" alt="${esc(R[id].n)} 카드 크게 보기" loading="lazy">` : ''}<span class="rtxt"><span class="rn">${esc(R[id].n)}</span><span class="rb">${esc(R[id].by)}</span><span class="rf">${esc(R[id].why || '')}</span></span></button></li>`).join('')}</ul></section>
      <div class="tools"><button type="button" class="tbtn" id="qagain">다시 하기</button><button type="button" class="tbtn" id="qshare">결과 복사</button></div>`;

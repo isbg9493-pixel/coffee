@@ -27,7 +27,10 @@ GitHub Pages로 배포: https://isbg9493-pixel.github.io/coffee/ (main 브랜치
 - 출력은 항상 `esc()`로 이스케이프. URL은 `okUrl()`로 https만 허용.
 - 분쇄도 계산은 모두 코만단테 클릭을 거침. 레시피의 `c`는 약배전 기준 코만단테 클릭.
 - 영상 자동자막에서 뽑은 레시피·카페 이름은 정확하지 않을 수 있음 → 카페는 `chk:true`, 레시피는 출처 영상 링크 유지.
-- 원두 카탈로그는 언스페셜티 기준, 매월 1일·15일 갱신 (tools/beans.py 교체).
+- 원두 카탈로그는 언스페셜티 기준, 매월 1일·15일 06:48(KST) 예약 작업이 자동 갱신 (tools/beans.py의 B·PICK·PB 교체 → data/beans.json 재생성 → main에 push).
+  - 판매 원두: https://unspecialty.com/product/all_beans.html?cate_no=85
+  - 월픽: https://unspecialty.com/product/monthly_pick.html?cate_no=79 의 맨 위 "N월 커피 월픽" 상품 → PICK(label·pid·roaster·from·to·url), 그 상품 옵션 원두 → PB(번호 PICK.pid*1000+n)
+  - 월픽 로스터리 원두와 PB는 beans.json에서 월픽=1 → 앱 곳곳에 "N월 월픽" 배지. PICK.to가 지나면 앱이 배지를 자동으로 숨김
 - 코드 응답은 항상 파일 전체로, 반말 친근한 한국어 UI 문구 유지.
 
 ## 다음에 해 볼 것

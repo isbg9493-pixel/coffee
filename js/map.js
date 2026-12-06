@@ -21,7 +21,7 @@ const TasteMap = (() => {
       <h3>${esc(f.n)}</h3>${f.who ? `<div class="by">${esc(f.who)}</div>` : ''}
       <p class="notes">${esc(f.d)}</p>
       ${f.pick && okUrl(f.pick[1]) ? `<a class="fpick" href="${f.pick[1]}" target="_blank" rel="noopener"><b>가성비 픽</b> ${esc(f.pick[0])}</a>` : ''}
-      ${bs.length ? `<div class="fsell"><b>지금 언스페셜티 판매 중 ${bs.length}개</b>${bs.slice(0, 4).map(b => `<button type="button" class="fbean" data-brew="${b.pid}">${esc(b.roaster)} · ${esc(b.name)}<span>레시피 보기 →</span></button>`).join('')}</div>` : ''}
+      ${bs.length ? `<div class="fsell"><b>지금 언스페셜티 판매 중 ${bs.length}개</b>${bs.slice(0, 4).map(b => `<button type="button" class="fbean" data-brew="${b.pid}">${esc(b.roaster)} · ${esc(b.name)}${wpBadge(b)}<span>레시피 보기 →</span></button>`).join('')}</div>` : ''}
       <div class="bact">${okUrl(f.us) ? `<a class="tbtn sm" href="${f.us}" target="_blank" rel="noopener">언스페셜티에서 찾기</a>` : ''}${okUrl(f.nv) ? `<a class="tbtn sm" href="${f.nv}" target="_blank" rel="noopener">최저가 비교</a>` : ''}${f.o ? `<button type="button" class="tbtn sm" data-forig="${f.o}">산지 맛 보기</button>` : ''}</div></article>`; }).join('')}</div>
      <p class="note">출처: ${esc(FARMS.src)}</p>`;
     el.querySelectorAll('[data-brew]').forEach(x => x.onclick = () => { const b = BEANS.find(m => m.pid === +x.dataset.brew); if (b) { App.tab('brew'); Brew.setBean(b, '2026 핫한 농장에서 고른 원두예요.'); } });
@@ -47,7 +47,7 @@ const TasteMap = (() => {
     ${r.memo ? `<div class="memo">${esc(r.memo)}</div>` : ''}</div><button class="tbtn sm" data-edit="${esc(r.id)}">수정</button></div>`; };
   function market(d) {
     const list = M().filter(b => b.origin === d[0] && (st.p === 'all' || b.proc === st.p)); if (!list.length) return '';
-    return `<details class="mk2"><summary>언스페셜티 판매 원두 ${list.length}개</summary><p class="src">${esc(BEANS_META.updated || '')} 기준이에요. 품절·가격은 사이트에서 확인해 주세요.</p>${list.map(b => { const p = P[b.proc]; return `<div class="beanrow"><div class="br">${esc(b.roaster)}</div><div class="bn">${esc(b.name)}</div>
+    return `<details class="mk2"><summary>언스페셜티 판매 원두 ${list.length}개</summary><p class="src">${esc(BEANS_META.updated || '')} 기준이에요. 품절·가격은 사이트에서 확인해 주세요.</p>${list.map(b => { const p = P[b.proc]; return `<div class="beanrow"><div class="br">${esc(b.roaster)}</div><div class="bn">${esc(b.name)}${wpBadge(b)}</div>
       <div class="tags">${p ? `<span><span class="sq" style="background:${p.c}"></span> ${p.n}</span>` : ''}${b.variety ? `<span>${vlink(b.variety)}</span>` : ''}${b.decaf ? '<span class="dc">디카페인</span>' : ''}</div><div class="notes">${esc(b.notes)}</div>
       <div class="bact"><button type="button" class="tbtn sm" data-brew="${b.pid}">레시피 보기</button><button type="button" class="tbtn sm" data-bean="${b.pid}">마셔봤어요</button></div></div>`; }).join('')}</details>`;
   }
