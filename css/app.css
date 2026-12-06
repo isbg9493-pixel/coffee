@@ -271,3 +271,6 @@ body.noscroll{overflow:hidden}
 .wplist{display:flex;flex-direction:column;gap:4px;margin:8px 0 4px}
 .link.sm{font-size:12px;display:inline-flex;align-items:center}
 @media (min-width:560px){.grind{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.ktab{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}
+.ktab th,.ktab td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left}
+.ktab th{color:var(--sub);font-weight:500;font-size:12px}

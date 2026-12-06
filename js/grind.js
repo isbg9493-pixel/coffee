@@ -1,6 +1,7 @@
 /* grind.js — 그라인더 환산과 분쇄도 탭
  계산은 모두 코만단테 C40 클릭을 거쳐서 해요.
- meas : 영상 실측 비교 (코만단테 23클릭 ≈ K-Ultra 6.8 ≈ 970μm, 40클릭 ≈ 12.0 ≈ 1,100μm)
+ meas : 영상 실측 비교 「1zpresso K-Ultra Conversion Chart」 https://youtu.be/eUQYw5opdc8
+        입자 분석기 실측: 코만단테 23클릭 ≈ 980μm ↔ K-Ultra 6.8 ≈ 960μm, 코만단테 40클릭 ≈ 1,100μm ↔ K-Ultra 12.0(120클릭, 최대) ≈ 1,100μm
  axis : 날 이동량 (코만단테 30μm/클릭, K-Ultra 20μm/클릭)
  range: 추출 방식별 권장 범위를 맞댐 (K클릭 ≈ 2.32×C + 23.9)
  EK43 : 「홈카페 졸업 가이드북」 대응값(EK 8.5 ↔ C 19.5, EK 14 ↔ C 28.5)을 직선으로 이음
@@ -23,16 +24,16 @@ function kParse(v) { v = String(v).trim(); const m = v.match(/^(\d{1,2})(?:\.(\d
 const num = v => String(v).trim() === '' ? NaN : +v;
 const GR = {
   comandante: { n: '코만단테 C40', u: '클릭', d: 1, lo: 0, hi: 50, info: () => '1클릭 30μm, 최대 50클릭', toC: v => v, fromC: c => c, fmt: v => String(Math.round(v)), parse: num, hint: () => '영점(완전히 닫은 상태)에서 연 클릭 수' },
-  kultra: { n: '1Zpresso K-Ultra', u: '숫자.클릭', d: 1, lo: 0, hi: 120, info: () => (GMODE === 'meas' ? '영상 실측 비교 기준 (23클릭 ≈ 6.8)' : GMODE === 'axis' ? '1클릭 20μm' : '추출 방식별 권장 범위로 환산') + ', 최대 120클릭(12.0)', toC: cOfK, fromC: kOfF, fmt: v => kFmt(Math.round(v)), parse: kParse, hint: v => { const k = Math.round(v); return `숫자 ${Math.floor(k / 10)}에서 ${k % 10}클릭 더 (영점부터 ${k}클릭)`; } },
+  kultra: { n: '1Zpresso K-Ultra', u: '숫자.클릭', d: 1, lo: 0, hi: 120, info: () => (GMODE === 'meas' ? '입자 실측 기준 (코만단테 23 ≈ 6.8, 40 ≈ 12.0)' : GMODE === 'axis' ? '1클릭 20μm' : '추출 방식별 권장 범위로 환산') + ', 최대 120클릭(12.0)', toC: cOfK, fromC: kOfF, fmt: v => kFmt(Math.round(v)), parse: kParse, hint: v => { const k = Math.round(v); return `숫자 ${Math.floor(k / 10)}에서 ${k % 10}클릭 더 (영점부터 ${k}클릭)`; } },
   ek43: { n: '말코닉 EK43', u: '다이얼', d: .5, lo: 0, hi: 16, info: () => '가이드북 대응값 기준, 다이얼 0~16', toC: cOfEk, fromC: ekOfF, fmt: v => (Math.round(v * 2) / 2).toFixed(1), parse: num, hint: () => '다이얼 눈금 (0.5 단위로 반올림)' },
   e80: { n: '홀츠클로츠 E80', u: '단계', d: 1, lo: 1, hi: 80, info: () => (GMODE === 'axis' ? '1단계 22μm로 환산' : '권장 범위 맞춤 (드립 25~40, 에스프레소 4~15)') + ', 최대 80단계', toC: cOfE80, fromC: e80OfF, fmt: v => String(Math.round(v)), parse: num, hint: () => '다이얼 단계 (분쇄하면서 돌리기)' },
   micron: { n: '입자 크기 (μm)', u: 'μm', d: 30, info: () => GMODE === 'meas' ? '영상 실측값 사이를 이은 추정' : '코만단테 클릭 × 30μm', toC: cOfUm, fromC: umOf, fmt: v => String(Math.round(v / 10) * 10), parse: num, hint: () => '가루 크기 중간값 기준 대략값' } };
 function grFmt(id, c) { const g = GR[id], v = g.fromC(c); if (g.lo != null && v < g.lo) return g.lo + ' 미만'; if (g.hi != null && v > g.hi) return g.hi + ' 초과'; return g.fmt(v); }
 function grindTiles(c, sub) {
-  const k = kOf(c);
+  const k = Math.min(120, Math.max(0, kOf(c))), kOver = kOf(c) > 120;
   return `<div class="grind">
    <div class="g"><span class="k">코만단테</span><span class="v">${c}<small>클릭</small></span><span class="s">${sub || '영점에서 연 클릭'}</span></div>
-   <div class="g"><span class="k">K-Ultra</span><span class="v">${kFmt(k)}</span><span class="s">숫자 ${Math.floor(k / 10)}에서 ${k % 10}클릭</span></div>
+   <div class="g"><span class="k">K-Ultra</span><span class="v">${kFmt(k)}${kOver ? '<small>최대</small>' : ''}</span><span class="s">${kOver ? '최대로 열어도 조금 고와요' : `숫자 ${Math.floor(k / 10)}에서 ${k % 10}클릭`}${GMODE === 'meas' ? ' · 실측' : ''}</span></div>
    <div class="g"><span class="k">E80</span><span class="v">${grFmt('e80', c)}<small>단계</small></span><span class="s">홀츠클로츠 전동</span></div>
    <div class="g"><span class="k">EK43</span><span class="v">${grFmt('ek43', c)}</span><span class="s">≈ ${Math.round(umOf(c) / 10) * 10}μm</span></div></div>`;
 }
