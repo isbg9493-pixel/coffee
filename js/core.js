@@ -127,3 +127,26 @@ const MK_URL = 'https://unspecialty.com/product/all_beans.html?cate_no=85';
 
 /* ---------- 데이터 불러오기 ---------- */
 async function loadJSON(path) { const r = await fetch(path, { cache: 'no-cache' }); if (!r.ok) throw new Error(path + ' ' + r.status); return r.json(); }
+
+/* ---------- 이미지 크게 보기 (레시피 카드) ---------- */
+function viewImg(src, alt) {
+  let lb = $('lb');
+  if (!lb) {
+    lb = document.createElement('div'); lb.id = 'lb'; lb.className = 'lb'; lb.setAttribute('role', 'dialog'); lb.setAttribute('aria-modal', 'true');
+    lb.innerHTML = '<div class="lbbar"><span class="lbhint">이미지를 누르면 확대·축소돼요</span><a class="lbbtn" id="lbsave" download>저장</a><button type="button" class="lbbtn" id="lbx" aria-label="닫기">닫기</button></div><div class="lbscroll" id="lbscroll"><img id="lbimg" alt=""></div>';
+    document.body.appendChild(lb);
+    const close = () => { lb.hidden = true; document.body.classList.remove('noscroll'); };
+    $('lbx').onclick = close;
+    $('lbscroll').onclick = e => { if (e.target.id === 'lbscroll') close(); };
+    $('lbimg').onclick = () => lb.classList.toggle('zoom');
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !lb.hidden) close(); });
+  }
+  lb.classList.remove('zoom'); $('lbimg').src = src; $('lbimg').alt = alt || ''; $('lbsave').href = src; $('lbsave').setAttribute('download', (alt || '레시피 카드') + '.png');
+  lb.hidden = false; document.body.classList.add('noscroll'); $('lbscroll').scrollTop = 0;
+}
+document.addEventListener('click', e => {
+  const bt = e.target.closest && e.target.closest('[data-bigbtn]');
+  if (bt) { e.preventDefault(); viewImg(bt.dataset.bigbtn, bt.dataset.alt); return; }
+  const im = e.target.closest && e.target.closest('img[data-big]');
+  if (!im) return; e.preventDefault(); e.stopPropagation(); viewImg(im.dataset.big, im.dataset.alt || im.alt);
+}, true);

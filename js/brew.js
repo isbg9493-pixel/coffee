@@ -93,7 +93,9 @@ const badgeOf = r => r.mine ? '<span class="badge">내 레시피</span>' : r.edi
 const srcHTML = r => r.src ? `<div class="src">출처: <a href="${r.src[0]}" target="_blank" rel="noopener">${esc(r.src[1])}</a></div>` : '';
 function cardHTML(id) {
   if (!hasCard(id)) return '';
-  return `<details class="card-img"><summary>한판 요약 카드 보기</summary><img src="${cardSrc(id)}" alt="${esc(R0[id].n)} 요약 카드" loading="lazy"><a class="tbtn" href="${cardSrc(id)}" download="${esc(R0[id].n)}.png">이미지 저장</a>${R[id] !== R0[id] ? '<p class="note">카드는 원래 레시피 기준이에요.</p>' : ''}</details>`;
+  const n = esc(R0[id].n);
+  return `<details class="card-img" open><summary>한판 요약 카드</summary><img src="${cardSrc(id)}" data-big="${cardSrc(id)}" data-alt="${n}" alt="${n} 요약 카드" loading="lazy">
+   <div class="tools"><button type="button" class="tbtn" data-bigbtn="${cardSrc(id)}" data-alt="${n}">크게 보기</button><a class="tbtn" href="${cardSrc(id)}" download="${n}.png">이미지 저장</a></div>${R[id] !== R0[id] ? '<p class="note">카드는 원래 레시피 기준이에요.</p>' : ''}</details>`;
 }
 
 /* ======================= 오늘 탭 ======================= */
@@ -218,7 +220,7 @@ const Recipes = (() => {
      <div class="box"><input id="rq" type="search" placeholder="레시피·바리스타 이름 검색" value="${esc(rs.q)}" aria-label="레시피 검색"></div>
      <div class="hrow"><h2>레시피 ${ids.length}개</h2><button type="button" class="tbtn" id="rnew">새 레시피</button></div>
      <ul class="rlist">${ids.map(id => { const r = R[id], dose = doseOf(r, 'light'); return `<li><button type="button" data-open="${id}">
-      ${hasCard(id) ? `<img class="rthumb" src="${cardSrc(id)}" alt="" loading="lazy">` : '<span class="rthumb ph">☕</span>'}
+      ${hasCard(id) ? `<img class="rthumb" src="${cardSrc(id)}" data-big="${cardSrc(id)}" data-alt="${esc(r.n)}" alt="${esc(r.n)} 카드 크게 보기" loading="lazy">` : '<span class="rthumb ph">☕</span>'}
       <span class="rtxt"><span class="rn">${esc(r.n)}${r.ice ? '<span class="badge ice">아이스</span>' : ''}${badgeOf(r)}</span>
       <span class="rb">${esc(r.by)}</span>
       <span class="rf">${r.drip.map(k => DRIP[k]).join(', ')} · ${dose}g · ${r.outG ? '받기 ' + r.outG : '물 ' + (r.water + (r.bypass || 0))}g · ${r.tempRoast ? r.tempRoast.light : r.temp}°C · 코만단테 ${baseC(r, 'light')}</span></span></button></li>`; }).join('') || '<li class="empty">조건에 맞는 레시피가 없어요.</li>'}</ul>
