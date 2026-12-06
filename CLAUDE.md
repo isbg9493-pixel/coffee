@@ -26,6 +26,7 @@ GitHub Pages로 배포: https://isbg9493-pixel.github.io/coffee/ (main 브랜치
 - 사용자 데이터는 localStorage(`ct.*`)에만. 새 키를 만들면 `Store.keys`에 추가해 백업에 포함.
 - 출력은 항상 `esc()`로 이스케이프. URL은 `okUrl()`로 https만 허용.
 - 분쇄도 계산은 모두 코만단테 클릭을 거침. 레시피의 `c`는 약배전 기준 코만단테 클릭.
+- 맛 기준: 레시피 `taste`(acid 산미·향 / sweet 단맛 / body 바디·진하게 / clean 깔끔, 최대 3개)는 tools/recipes.py가 설명 문구로 자동으로 달고 TASTE_FIX로 손봄. 오늘 탭 "원하는 맛"을 고르면 맞는 레시피가 앞으로 오고 분쇄 ±1·온도 ±1~2°C(TADJ) 조정, 4:6 계열은 앞 40% 나누는 비율을 바꿈
 - 영상 자동자막에서 뽑은 레시피·카페 이름은 정확하지 않을 수 있음 → 카페는 `chk:true`, 레시피는 출처 영상 링크 유지.
 - 원두 카탈로그는 언스페셜티 기준, 매월 1일·15일 06:48(KST) 예약 작업이 자동 갱신 (tools/beans.py의 B·PICK·PB 교체 → data/beans.json 재생성 → main에 push).
   - 판매 원두: https://unspecialty.com/product/all_beans.html?cate_no=85

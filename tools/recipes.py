@@ -474,6 +474,33 @@ L.append(R("hario_basic", "하리오 무난 원푸어", "안스타 핸드드립 
     S(150, None, "끝", "2:30쯤.", "wait")],
     why="미디엄 로스트 1:15. 처음 핸드드립의 기준점.", src=[YT + "LeTfxXP7hZA", "안스타 · 핸드드립 강의"], tags=["입문", "간편"]))
 
+# ── 맛 방향 taste: acid(산미·향), sweet(단맛), body(바디·진하게), clean(깔끔) ──
+# 레시피 설명(why·note·cNote·단계 설명·태그)에 나온 맛 표현으로 자동으로 붙이고, TASTE_FIX로 손봐요.
+TASTE_KW = {
+    "acid": ["산미", "향", "화사", "선명", "꽃", "시트러스", "장미", "베리", "플로럴", "게이샤", "약배전"],
+    "sweet": ["단맛", "달", "캐러멜", "70°C 침출", "침출로 단맛"],
+    "body": ["바디", "진하", "진한", "질감", "농도", "원액", "높은 추출", "엑기스", "구수"],
+    "clean": ["깔끔", "클린", "잡미", "쓴맛을 막", "쓴맛이 안", "쓴맛을 걸러", "미분을 줄", "깨끗", "일정"],
+}
+TASTE_FIX = {
+    "tetsu46": ["acid", "sweet"], "tetsu46_video_hot": ["acid", "sweet", "clean"], "hoffmann": ["clean", "body"],
+    "hoffmann1cup": ["clean"], "hoffmann_immersion": ["clean", "sweet"], "bebrave": ["acid", "clean"],
+    "george": ["acid", "clean"], "kalita255": ["body", "clean"], "martin": ["clean", "acid"], "tetsuSwitch": ["sweet", "acid"],
+    "tetsu_devil": ["sweet", "acid"], "tetsu_2025_hot": ["sweet", "acid", "body"], "rao": ["body", "sweet"], "winton5": ["clean", "body"],
+    "emiSwitch": ["sweet", "clean"], "ansta_20_hot": ["clean", "acid"], "ansta_dark25": ["sweet", "body"], "ansta_kalita2": ["body"],
+    "rec_world3": ["acid", "clean"], "kimsb_chemex": ["clean", "sweet"], "chaneido": ["sweet", "body"], "ym_kalita": ["sweet", "acid", "clean"],
+    "tammy_chop": ["clean", "acid"], "center_washed": ["acid", "clean"], "center_natural": ["sweet", "body"], "dyer_phoenix": ["sweet"],
+    "hide_izaki": ["sweet", "body"], "omelas_hot": ["acid", "sweet"], "bb_onepour": ["clean"], "bb_tropical": ["acid"],
+    "uk_champ": ["clean", "sweet"], "coffeepound10": ["acid"], "hitte_fine": ["clean", "acid"], "center_preheat": ["sweet", "body"],
+    "blackroad_natural": ["sweet", "body"], "sniffer_geisha": ["acid"], "kalita_light": ["acid"], "kalita_dark": ["sweet", "body"],
+    "clever10": ["sweet", "clean"], "hario_basic": ["sweet", "clean"], "world2_408040": ["body"], "kalita_cheat": ["body", "sweet"],
+}
+for r in L:
+    if r["id"] in TASTE_FIX:
+        r["taste"] = TASTE_FIX[r["id"]]; continue
+    text = " ".join([r.get("why", ""), r.get("note", ""), r.get("cNote", ""), " ".join(r.get("tags", []))] + [st.get("d", "") + st.get("a", "") for st in r["steps"]])
+    r["taste"] = [k for k, kws in TASTE_KW.items() if any(w in text for w in kws)][:3] or ["clean"]
+
 os.makedirs("data", exist_ok=True)
 ids = [r["id"] for r in L]
 assert len(ids) == len(set(ids)), "중복 id"

@@ -38,6 +38,7 @@ function cleanRecipe(d, id) {
     cNote: str(d.cNote, 200), why: str(d.why, 400), pre: str(d.pre, 240), note: str(d.note, 400),
     src: Array.isArray(d.src) && okUrl(d.src[0]) ? [d.src[0], str(d.src[1], 40) || '출처'] : null,
     tags: (Array.isArray(d.tags) ? d.tags : []).map(t => str(t, 10)).slice(0, 6),
+    taste: (Array.isArray(d.taste) ? d.taste : []).filter(k => TASTE[k] && k !== 'bal').slice(0, 3),
     mine: !!d.mine, edited: !!d.edited, base: d.base && typeof d.base === 'string' ? d.base : '', added: str(d.added, 10),
     steps: d.steps.slice(0, 16).map(s => ({ t: s.t == null ? null : num(s.t, 0, 900, 0), g: s.g == null ? null : num(s.g, 0, 1200, null), a: str(s.a, 40), d: str(s.d, 260),
       m: (Array.isArray(s.m) ? s.m : []).filter(k => GL[k]), fl: FL[s.fl] ? s.fl : '', h: HT[s.h] ? s.h : '', dur: str(s.dur, 20), plus: !!s.plus }))
@@ -52,25 +53,42 @@ function applyRecipes() {
 const hasCard = id => !!R0[id];
 const cardSrc = id => `img/recipes/${id}.png`;
 const dripsOf = id => R[id].drip;
+/* 맛 기준: 레시피마다 taste(최대 3개)를 달아 두고, 고른 맛에 맞는 레시피를 앞에 + 분쇄도·온도를 살짝 조정 */
+const TASTE = { bal: '균형', acid: '산미·향', sweet: '단맛', body: '바디·진하게', clean: '깔끔' };
+const TADJ = { /* g: 분쇄(+굵게) t: 온도 */
+  acid: { g: 1, t: 1, w: '산미·향 살리기' }, sweet: { g: -1, t: 0, w: '단맛 더 우리기' },
+  body: { g: -1, t: 1, w: '바디·진하게' }, clean: { g: 1, t: -2, w: '깔끔하게' } };
+const T46 = ['tetsu46', 'tetsu46_video_hot', 'tetsu46_video_ice'];
+const tasteOf = r => (r && Array.isArray(r.taste) ? r.taste : []).filter(k => TASTE[k] && k !== 'bal');
+const tasteHit = (r, t) => !!(t && t !== 'bal' && tasteOf(r).includes(t));
+const tasteChips = r => tasteOf(r).length ? `<span class="tchips">${tasteOf(r).map(k => `<span class="tc t-${k}">${TASTE[k]}</span>`).join('')}</span>` : '';
 const fits = (r, drip, ice) => r.drip.includes(drip) && (ice ? (r.ice || !r.outG) : !r.ice);
-const listFor = (drip, ice) => ORDER.filter(id => fits(R[id], drip, ice)).sort((a, b) => (R[b].ice === !!ice) - (R[a].ice === !!ice));
+const roastFit = (r, roast) => { const dk = (r.tags || []).includes('강배전'); return !roast ? 0 : dk ? (roast === 'dark' ? .6 : roast === 'light' ? -1.2 : 0) : 0; };
+const listFor = (drip, ice, taste, roast) => ORDER.filter(id => fits(R[id], drip, ice)).map((id, i) => ({ id, i, s: (R[id].ice === !!ice ? 2 : 0) + roastFit(R[id], roast) + (tasteHit(R[id], taste) ? 1 + (tasteOf(R[id])[0] === taste ? .5 : 0) : 0) })).sort((a, b) => b.s - a.s || a.i - b.i).map(x => x.id);
+/* 4:6 계열: 앞 40%를 나누는 비율로 산미·단맛 방향을 바꿔요 (첫 물 많이 = 산미, 적게 = 단맛) */
+function build46(r, steps, taste) {
+  if (!T46.includes(r.id) || !['acid', 'sweet'].includes(taste) || steps.length < 2 || steps[0].g == null || steps[1].g == null) return { steps, msg: '' };
+  const forty = steps[1].g, first = forty * (taste === 'acid' ? .58 : .42), out = steps.map(s => Object.assign({}, s)); out[0].g = first;
+  return { steps: out, msg: `4:6 앞 40%를 ${Math.round(first)}g + ${Math.round(forty - first)}g로 나눴어요 (${taste === 'acid' ? '첫 물을 많이 → 산미' : '첫 물을 적게 → 단맛'}).` };
+}
 const build = (r, f) => r.steps.map(s => Object.assign({}, s, { g: s.g == null ? null : s.g * f }));
 
 const DENSE = ['geisha', 'heirloom', 'sl28', 'sidra', 'pinkb', 'sudan', 'chiroso'];
 function baseC(r, roast) { if (r.cRoast) return r.cRoast[roast]; let c = r.c; if (!r.noRoastGrind) { if (roast === 'medium') c += 1; if (roast === 'dark') c += 2; } return c; }
-function grindFor(p, rid, ice) {
+function grindFor(p, rid, ice, taste) {
   const r = R[rid]; let c = baseC(r, p.roast); const adj = []; const add = (d, w) => { if (d) { c += d; adj.push([d, w]); } };
   if (!r.cRoast && !r.noRoastGrind && p.roast !== 'light') adj.push([p.roast === 'dark' ? 2 : 1, RT[p.roast]]);
   if (p.proc === 'n') add(1, '내추럴, 잘 우러나요'); else if (p.proc === 'a') add(1, '무산소 발효, 잘 우러나요');
   if (p.roast === 'light' && p.proc === 'w' && ([1, 2, 7].includes(p.origin) || DENSE.includes(p.vid))) add(-1, '단단한 고지대 원두');
   if (p.decaf) add(1, '디카페인, 미분이 많아요');
   if (ice && !r.ice && !r.bypass) add(-2, '아이스, 진하게');
+  if (TADJ[taste] && !T46.includes(rid)) add(TADJ[taste].g, TADJ[taste].w);
   const hist = Store.get('hist', []);
   const last = hist.find(h => h.key === p.key && h.recipe === rid && !!h.ice === !!ice && typeof h.c === 'number');
   if (last) { const d = { sour: -1, good: 0, bitter: 1 }[last.fb] || 0; c = last.c + d; adj.length = 0; adj.push([d, `지난번 ${last.c}클릭${last.fb === 'sour' ? '이 셨다고 해서' : last.fb === 'bitter' ? '이 썼다고 해서' : '을 그대로'}`]); }
   return { c: Math.max(5, Math.min(40, c)), adj };
 }
-function tempFor(p, r) { let t = r.tempRoast ? r.tempRoast[p.roast] : r.temp; if (!r.tempRoast && !r.fixedTemp) { if (p.roast === 'medium') t -= 3; if (p.roast === 'dark') t -= 6; } if (p.decaf && !r.fixedTemp) t -= 2; return t; }
+function tempFor(p, r, taste) { let t = r.tempRoast ? r.tempRoast[p.roast] : r.temp; if (!r.tempRoast && !r.fixedTemp) { if (p.roast === 'medium') t -= 3; if (p.roast === 'dark') t -= 6; } if (p.decaf && !r.fixedTemp) t -= 2; if (TADJ[taste] && !r.fixedTemp) t += TADJ[taste].t; return Math.min(100, t); }
 const doseOf = (r, roast) => r.doseRoast ? r.doseRoast[roast] : r.dose;
 
 function stepsHTML(r, steps, iceG) {
@@ -102,9 +120,10 @@ function cardHTML(id) {
 const Brew = (() => {
   let st = Object.assign({ drip: 'v60', ice: false }, Store.get('prefs', {}));
   if (!DRIP[st.drip]) st.drip = 'v60';
+  if (!TASTE[st.taste]) st.taste = 'bal';
   st.roast = 'auto'; st.rid = null; st.dose = null; st.fb = null;
   let cur = null;
-  const keep = () => Store.set('prefs', { drip: st.drip, ice: st.ice });
+  const keep = () => Store.set('prefs', { drip: st.drip, ice: st.ice, taste: st.taste });
   const ALIAS = { 1: ['에티오피아', 'ethiopia', '예가체프', '구지', '시다마', '시다모', '하라', '게뎁', '게데오'], 2: ['케냐', 'kenya'], 3: ['르완다', 'rwanda'], 4: ['예멘', 'yemen', '모카'], 5: ['과테말라', 'guatemala', '안티구아'], 6: ['코스타리카', 'costa rica', '타라주'], 7: ['파나마', 'panama', '보케테'], 8: ['콜롬비아', 'colombia', '후일라', '우일라', '나리뇨', '카우카'], 9: ['브라질', 'brazil', '산토스', '세하도'], 10: ['인도네시아', 'indonesia', '만델링', '수마트라', '자바', '토라자'], 11: ['페루', 'peru'], 12: ['온두라스', 'honduras'], 13: ['에콰도르', 'ecuador'] };
   function parseLocal(text) {
     const T = text.toLowerCase();
@@ -120,7 +139,16 @@ const Brew = (() => {
       '<span class="gap"></span>' + [['auto', '배전 자동'], ['light', '약배전'], ['medium', '중배전'], ['dark', '강배전']].map(([k, n]) => `<button type="button" class="opt" data-r="${k}" aria-pressed="${st.roast === k}">${n}</button>`).join('');
     document.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { st.drip = b.dataset.d; st.rid = null; st.dose = null; keep(); drawOpts(); if (cur) show(); });
     document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { st.ice = b.dataset.t === 'ice'; st.rid = null; st.dose = null; keep(); drawOpts(); if (cur) show(); });
+    $('tastes').innerHTML = Object.entries(TASTE).map(([k, n]) => `<button type="button" class="opt" data-ta="${k}" aria-pressed="${st.taste === k}">${n}</button>`).join('');
+    document.querySelectorAll('[data-ta]').forEach(b => b.onclick = () => { st.taste = b.dataset.ta; st.rid = null; st.dose = null; keep(); drawOpts(); if (cur) show(); });
     document.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { st.roast = b.dataset.r; drawOpts(); if (cur) { cur.p = profile(Object.assign({}, cur.base, st.roast === 'auto' ? {} : { roast: st.roast })); st.dose = null; show(); } });
+  }
+  function tasteMsg(r, t, m46) {
+    const hit = tasteHit(r, t), a = TADJ[t], parts = [];
+    if (m46) parts.push(m46); else if (a) parts.push(`분쇄 ${a.g > 0 ? '1클릭 굵게' : '1클릭 곱게'}${a.t && !r.fixedTemp ? `, 온도 ${a.t > 0 ? '+' : ''}${a.t}°C` : ''}로 맞췄어요.`);
+    if (!hit) { const alt = listFor(st.drip, st.ice, t, cur && cur.p.roast).find(id => tasteHit(R[id], t)); parts.push(alt && alt !== r.id ? `이 레시피는 ${tasteOf(r).map(k => TASTE[k]).join('·') || '균형'} 쪽이에요. "${R[alt].n}"이 ${TASTE[t]}에 더 맞아요.` : `이 드리퍼엔 ${TASTE[t]} 전용 레시피가 없어서 분쇄·온도로만 맞췄어요.`); }
+    else parts.push(`이 레시피가 원래 ${TASTE[t]} 쪽이에요.`);
+    return parts.join(' ');
   }
   function setBean(base, note, rid) {
     cur = { base, note }; cur.p = profile(Object.assign({}, base, st.roast === 'auto' ? {} : { roast: st.roast }));
@@ -128,13 +156,14 @@ const Brew = (() => {
   }
   function show() {
     if (!cur) return;
-    const p = cur.p, list = listFor(st.drip, st.ice);
+    const p = cur.p, list = listFor(st.drip, st.ice, st.taste, cur.p.roast);
     if (!list.length) { $('out').innerHTML = `<p class="note">이 드리퍼·온도에 맞는 레시피가 없어요. 다른 드리퍼를 고르거나 레시피 탭에서 만들어 주세요.</p>`; return; }
     if (!st.rid || !list.includes(st.rid)) st.rid = list[0];
     const r = R[st.rid], ice = st.ice, base = doseOf(r, p.roast);
     if (!st.dose) st.dose = base;
-    const f = st.dose / (r.refDose || base), g = grindFor(p, st.rid, ice), T = tempFor(p, r);
-    let steps = build(r, f), iceG = r.iceG ? sc(r.iceG, f) : 0, total = sc(r.water, f) + (r.bypass ? sc(r.bypass, f) : 0);
+    const f = st.dose / (r.refDose || base), g = grindFor(p, st.rid, ice, st.taste), T = tempFor(p, r, st.taste), T0 = tempFor(p, r);
+    const b46 = build46(r, build(r, f), st.taste);
+    let steps = b46.steps, iceG = r.iceG ? sc(r.iceG, f) : 0, total = sc(r.water, f) + (r.bypass ? sc(r.bypass, f) : 0);
     const conv = ice && !r.ice && !r.bypass;
     if (conv) { steps = steps.map(s => s.g != null ? Object.assign({}, s, { g: s.g * .6 }) : s); iceG = Math.round(total * .4); total = Math.round(total * .6); }
     const totalTime = steps.reduce((m, s) => s.t != null ? Math.max(m, s.t) : m, 0);
@@ -150,15 +179,16 @@ const Brew = (() => {
      ${g.adj.length ? `<div class="adj">${g.adj.map(([d, w]) => `<span class="chip">${d > 0 ? '+' + d : d < 0 ? d : '±0'} ${esc(w)}</span>`).join('')}</div>` : ''}
      ${r.cNote ? `<div class="note">${esc(r.cNote)}</div>` : ''}</section>
     <section class="rhead">
-     <div class="rtabs" role="group" aria-label="레시피">${list.map(id => `<button type="button" class="opt" data-rid="${id}" aria-pressed="${id === st.rid}">${esc(R[id].n)}</button>`).join('')}</div>
+     <div class="rtabs" role="group" aria-label="레시피">${list.map(id => `<button type="button" class="opt${tasteHit(R[id], st.taste) ? ' tmatch' : ''}" data-rid="${id}" aria-pressed="${id === st.rid}">${esc(R[id].n)}</button>`).join('')}</div>
      <div class="hrow"><h2>${esc(r.n)}${conv ? ' 아이스' : ''}</h2>${badgeOf(r)}</div>
-     <div class="by">${esc(r.by)}</div>
+     <div class="by">${esc(r.by)}</div>${tasteChips(r)}
      <div class="facts">
       <div class="fact"><span>원두</span><div class="dose"><button type="button" id="dm" aria-label="원두 1g 줄이기">−</button><b>${st.dose}g</b><button type="button" id="dp" aria-label="원두 1g 늘리기">+</button></div></div>
       <div class="fact"><span>${r.outG ? '받을 양' : r.bypass ? '총 물' : '물'}</span><b>${r.outG ? sc(r.outG, f) : total}g</b></div>
-      <div class="fact"><span>온도</span><b>${T}°C</b></div>
+      <div class="fact"><span>온도</span><b>${T}°C</b>${T !== T0 ? `<small>${T > T0 ? '+' : ''}${T - T0}°C 맛 기준</small>` : ''}</div>
       <div class="fact"><span>${iceG ? '얼음' : '시간'}</span><b>${iceG ? iceG + 'g' : mmss(totalTime)}</b></div></div>
      ${r.why ? `<div class="why">${esc(r.why)}${conv ? ' 아이스는 뜨거운 물을 60%만 쓰고 40%는 서버의 얼음으로 채워요.' : ''}</div>` : ''}
+     ${st.taste !== 'bal' ? `<div class="tnote"><b>${TASTE[st.taste]}</b> ${esc(tasteMsg(r, st.taste, b46.msg))}</div>` : ''}
      ${stepsHTML(r, steps, iceG)}
      ${r.note ? `<p class="tip">${esc(r.note)}</p>` : ''}
      ${cardHTML(st.rid)}${srcHTML(r)}</section>
@@ -269,7 +299,7 @@ const Brew = (() => {
 
 /* ======================= 레시피 탭 ======================= */
 const Recipes = (() => {
-  let rs = { drip: 'all', tag: 'all', q: '', id: null, dose: null, roast: 'light' }, ED = null, DELASK = false;
+  let rs = { drip: 'all', tag: 'all', taste: 'all', q: '', id: null, dose: null, roast: 'light' }, ED = null, DELASK = false;
   const TAGS = ['입문', '간편', '핫', '아이스', '손님', '원액', '게이샤', '강배전', '고운분쇄', '1인분', '단맛'];
   const body = () => $('rbody');
   function draw() {
@@ -277,21 +307,23 @@ const Recipes = (() => {
     if (rs.id && R[rs.id]) return drawDetail();
     rs.id = null;
     const q = rs.q.trim().toLowerCase();
-    const ids = ORDER.filter(id => { const r = R[id]; return (rs.drip === 'all' || r.drip.includes(rs.drip)) && (rs.tag === 'all' || (rs.tag === '아이스' ? r.ice : rs.tag === '핫' ? !r.ice : (r.tags || []).includes(rs.tag))) && (!q || (r.n + ' ' + r.by).toLowerCase().includes(q)); });
+    const ids = ORDER.filter(id => { const r = R[id]; return (rs.drip === 'all' || r.drip.includes(rs.drip)) && (rs.taste === 'all' || tasteHit(r, rs.taste)) && (rs.tag === 'all' || (rs.tag === '아이스' ? r.ice : rs.tag === '핫' ? !r.ice : (r.tags || []).includes(rs.tag))) && (!q || (r.n + ' ' + r.by).toLowerCase().includes(q)); });
     const hidden = Store.get('hidden', []).filter(id => R0[id]);
     body().innerHTML = `
      <div class="row" role="group" aria-label="드리퍼">${[['all', '전체']].concat(Object.entries(DRIP)).map(([k, n]) => `<button type="button" class="opt" data-rd="${k}" aria-pressed="${rs.drip === k}">${n}</button>`).join('')}</div>
+     <div class="row" role="group" aria-label="맛">${[['all', '모든 맛']].concat(Object.entries(TASTE).filter(([k]) => k !== 'bal')).map(([k, n]) => `<button type="button" class="opt sm" data-rta="${k}" aria-pressed="${rs.taste === k}">${n}</button>`).join('')}</div>
      <div class="row" role="group" aria-label="태그">${['all'].concat(TAGS).map(k => `<button type="button" class="opt sm" data-rt="${k}" aria-pressed="${rs.tag === k}">${k === 'all' ? '모든 태그' : k}</button>`).join('')}</div>
      <div class="box"><input id="rq" type="search" placeholder="레시피·바리스타 이름 검색" value="${esc(rs.q)}" aria-label="레시피 검색"></div>
      <div class="hrow"><h2>레시피 ${ids.length}개</h2><button type="button" class="tbtn" id="rnew">새 레시피</button></div>
      <ul class="rlist">${ids.map(id => { const r = R[id], dose = doseOf(r, 'light'); return `<li><button type="button" data-open="${id}">
       ${hasCard(id) ? `<img class="rthumb" src="${cardSrc(id)}" data-big="${cardSrc(id)}" data-alt="${esc(r.n)}" alt="${esc(r.n)} 카드 크게 보기" loading="lazy">` : '<span class="rthumb ph">☕</span>'}
       <span class="rtxt"><span class="rn">${esc(r.n)}${r.ice ? '<span class="badge ice">아이스</span>' : ''}${badgeOf(r)}</span>
-      <span class="rb">${esc(r.by)}</span>
+      <span class="rb">${esc(r.by)}</span>${tasteChips(r)}
       <span class="rf">${r.drip.map(k => DRIP[k]).join(', ')} · ${dose}g · ${r.outG ? '받기 ' + r.outG : '물 ' + (r.water + (r.bypass || 0))}g · ${r.tempRoast ? r.tempRoast.light : r.temp}°C · 코만단테 ${baseC(r, 'light')}</span></span></button></li>`; }).join('') || '<li class="empty">조건에 맞는 레시피가 없어요.</li>'}</ul>
      ${hidden.length ? `<details class="set"><summary>숨긴 기본 레시피 ${hidden.length}개</summary><ul class="rlist">${hidden.map(id => `<li class="hidrow"><span>${esc(R0[id].n)}</span><button type="button" class="tbtn" data-restore="${id}">되돌리기</button></li>`).join('')}</ul></details>` : ''}`;
     body().querySelectorAll('[data-rd]').forEach(b => b.onclick = () => { rs.drip = b.dataset.rd; draw(); });
     body().querySelectorAll('[data-rt]').forEach(b => b.onclick = () => { rs.tag = b.dataset.rt; draw(); });
+    body().querySelectorAll('[data-rta]').forEach(b => b.onclick = () => { rs.taste = b.dataset.rta; draw(); });
     $('rq').oninput = e => { rs.q = e.target.value; const pos = e.target.selectionStart; draw(); const n = $('rq'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) { } };
     body().querySelectorAll('[data-open]').forEach(b => b.onclick = () => open(b.dataset.open));
     body().querySelectorAll('[data-restore]').forEach(b => b.onclick = () => { Store.set('hidden', Store.get('hidden', []).filter(x => x !== b.dataset.restore)); applyRecipes(); draw(); toast('되돌렸어요.'); });
@@ -308,7 +340,7 @@ const Recipes = (() => {
     <button type="button" class="back" id="rback">← 레시피 목록</button>
     <section class="rhead">
      <div class="hrow"><h2>${esc(r.n)}</h2>${badgeOf(r)}</div>
-     <div class="by">${esc(r.by)} · ${r.drip.map(k => DRIP[k]).join(', ')}${r.ice ? ' · 아이스' : ''}</div>
+     <div class="by">${esc(r.by)} · ${r.drip.map(k => DRIP[k]).join(', ')}${r.ice ? ' · 아이스' : ''}</div>${tasteChips(r)}
      ${cardHTML(rs.id)}
      <div class="tools"><button type="button" class="tbtn" id="redit">수정</button><button type="button" class="tbtn" id="rcopy">복사해서 새로</button>${r.edited ? '<button type="button" class="tbtn" id="rrevert">원래대로</button>' : ''}<button type="button" class="tbtn danger" id="rdel">${isBuiltin ? '숨기기' : '삭제'}</button></div>
      ${DELASK ? `<div class="confirm" role="alert"><span>${isBuiltin ? '목록에서 숨겨요. 나중에 되돌릴 수 있어요.' : '이 레시피를 지울까요? 되돌릴 수 없어요.'}</span><button type="button" class="tbtn danger" id="rdelok">${isBuiltin ? '숨기기' : '삭제'}</button><button type="button" class="tbtn" id="rdelno">취소</button></div>` : ''}
@@ -351,7 +383,7 @@ const Recipes = (() => {
   function blankForm() { return { n: '', by: '', drip: [rs.drip !== 'all' ? rs.drip : 'v60'], ice: false, dose: 20, water: 300, temp: 93, c: 24, bypass: 0, tempRoast: null, fixedTemp: false, why: '', pre: '', note: '', cNote: '', srcUrl: '', srcName: '', tags: [],
     steps: [{ t: 0, g: 40, a: '뜸', d: '', m: ['bloom', 'spiral'], fl: 'mid', h: 'mid', dur: '' }, { t: 40, g: 300, a: '본 추출', d: '', m: ['spiral'], fl: 'mid', h: 'mid', dur: '' }, { t: 180, g: null, a: '끝', d: '', m: ['wait'], fl: '', h: '', dur: '' }] }; }
   function toForm(id) { const r = R[id]; return { n: r.n, by: r.by, drip: r.drip.slice(), ice: r.ice, dose: r.dose, water: r.water, temp: r.temp, c: r.c, bypass: r.bypass || 0, tempRoast: r.tempRoast ? Object.assign({}, r.tempRoast) : null, doseRoast: r.doseRoast, cRoast: r.cRoast, refDose: r.refDose, iceG: r.iceG, outG: r.outG, noRoastGrind: r.noRoastGrind,
-    fixedTemp: r.fixedTemp, why: r.why, pre: r.pre, note: r.note, cNote: r.cNote, srcUrl: r.src ? r.src[0] : '', srcName: r.src ? r.src[1] : '', tags: (r.tags || []).slice(), ver: r.ver, mine: r.mine,
+    fixedTemp: r.fixedTemp, why: r.why, pre: r.pre, note: r.note, cNote: r.cNote, srcUrl: r.src ? r.src[0] : '', srcName: r.src ? r.src[1] : '', tags: (r.tags || []).slice(), taste: tasteOf(r).slice(), ver: r.ver, mine: r.mine,
     steps: r.steps.map(s => Object.assign({}, s, { m: s.m.slice() })) }; }
   const v = id => { const el = $(id); return el ? el.value : ''; };
   function readForm() {
@@ -372,6 +404,7 @@ const Recipes = (() => {
      <div class="f"><label for="e_by">만든 사람·설명</label><input id="e_by" maxlength="60" value="${esc(d.by)}" placeholder="유튜브 ○○ 채널"></div>
      <div><div class="lbl">드리퍼</div><div class="mchips">${Object.entries(DRIP).map(([k, n]) => `<button type="button" data-edrip="${k}" aria-pressed="${d.drip.includes(k)}">${n}</button>`).join('')}</div></div>
      <label class="chk"><input type="checkbox" id="e_ice"${d.ice ? ' checked' : ''}> 아이스 전용</label>
+     <div><div class="lbl">맛 방향 (최대 3개)</div><div class="mchips">${Object.entries(TASTE).filter(([k]) => k !== 'bal').map(([k, n]) => `<button type="button" data-etaste="${k}" aria-pressed="${(d.taste || []).includes(k)}">${n}</button>`).join('')}</div></div>
      <div class="three"><div class="f"><label for="e_dose">원두 g</label><input id="e_dose" type="number" inputmode="decimal" value="${esc(d.dose)}"></div>
       <div class="f"><label for="e_water">물 g</label><input id="e_water" type="number" inputmode="numeric" value="${esc(d.water)}"></div>
       <div class="f"><label for="e_c">코만단테</label><input id="e_c" type="number" inputmode="numeric" value="${esc(d.c)}"></div></div>
@@ -402,6 +435,7 @@ const Recipes = (() => {
      <button type="button" class="go" id="e_save">저장</button></section>`;
     const re = fn => () => { readForm(); fn(); drawEditor(); };
     $('eback').onclick = () => { ED = null; draw(); };
+    body().querySelectorAll('[data-etaste]').forEach(b => b.onclick = re(() => { const k = b.dataset.etaste, a = ED.data.taste = ED.data.taste || [], i = a.indexOf(k); if (i >= 0) a.splice(i, 1); else if (a.length < 3) a.push(k); }));
     body().querySelectorAll('[data-edrip]').forEach(b => b.onclick = re(() => { const k = b.dataset.edrip, a = ED.data.drip, i = a.indexOf(k); if (i >= 0) a.splice(i, 1); else a.push(k); }));
     $('e_troast').onchange = () => { $('e_trow').hidden = !$('e_troast').checked; };
     body().querySelectorAll('[data-sm]').forEach(b => b.onclick = re(() => { const [i, k] = b.dataset.sm.split(':'), m = ED.data.steps[+i].m, j = m.indexOf(k); if (j >= 0) m.splice(j, 1); else m.push(k); }));
@@ -441,7 +475,7 @@ const Recipes = (() => {
       steps.push({ t, g, a: s.a, d: s.d, m: s.m.filter(k => GL[k]), fl: FL[s.fl] ? s.fl : '', h: HT[s.h] ? s.h : '', dur: s.dur, plus: !!s.plus });
     }
     const doc = { n: d.n, by: d.by, drip: d.drip, ice: d.ice, dose, water, temp, c, bypass, tempRoast, doseRoast: d.doseRoast, cRoast: d.cRoast, refDose: d.refDose, iceG: d.iceG, outG: d.outG, noRoastGrind: d.noRoastGrind, fixedTemp: d.fixedTemp,
-      why: d.why, pre: d.pre, note: d.note, cNote: d.cNote, src: d.srcUrl ? [d.srcUrl, d.srcName] : null, tags: d.tags, ver: false, steps, added: today() };
+      why: d.why, pre: d.pre, note: d.note, cNote: d.cNote, src: d.srcUrl ? [d.srcUrl, d.srcName] : null, tags: d.tags, taste: d.taste || [], ver: false, steps, added: today() };
     const m = Store.get('myRecipes', {}); let key, openId;
     if (!ED.id) { doc.mine = true; key = 'u_' + Date.now().toString(36); openId = key; }
     else if (R0[ED.id]) { doc.edited = true; doc.base = ED.id; key = 'ov_' + ED.id; openId = ED.id; }
