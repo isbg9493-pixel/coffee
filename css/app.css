@@ -60,7 +60,7 @@ a{color:inherit}
 /* 원두·분쇄도 */
 .bean .nm{font-size:17px;font-weight:600;line-height:1.4}
 .tg{font-size:13px;color:var(--sub);margin-top:2px}
-.grind{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-top:4px}
+.grind{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-top:4px}
 .g{background:var(--surface);padding:12px 10px;display:flex;flex-direction:column;gap:2px;min-width:0}
 .g .k{font-size:12px;color:var(--sub)}
 .g .v{font-family:var(--display);font-size:26px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}
@@ -270,3 +270,4 @@ body.noscroll{overflow:hidden}
 .wpick small{color:var(--sub)}
 .wplist{display:flex;flex-direction:column;gap:4px;margin:8px 0 4px}
 .link.sm{font-size:12px;display:inline-flex;align-items:center}
+@media (min-width:560px){.grind{grid-template-columns:repeat(4,minmax(0,1fr))}}

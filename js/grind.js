@@ -3,7 +3,10 @@
  meas : 영상 실측 비교 (코만단테 23클릭 ≈ K-Ultra 6.8 ≈ 970μm, 40클릭 ≈ 12.0 ≈ 1,100μm)
  axis : 날 이동량 (코만단테 30μm/클릭, K-Ultra 20μm/클릭)
  range: 추출 방식별 권장 범위를 맞댐 (K클릭 ≈ 2.32×C + 23.9)
- EK43 : 「홈카페 졸업 가이드북」 대응값(EK 8.5 ↔ C 19.5, EK 14 ↔ C 28.5)을 직선으로 이음 */
+ EK43 : 「홈카페 졸업 가이드북」 대응값(EK 8.5 ↔ C 19.5, EK 14 ↔ C 28.5)을 직선으로 이음
+ E80  : 홀츠클로츠 E80 (80단계, 1단계 ≈ 22μm). 에스프레소 4~15단계 ↔ C 8~14, 핸드드립 25~40단계 ↔ C 20~30
+        두 범위의 가운데(E 9.5 ↔ C 11, E 32.5 ↔ C 25)를 직선으로 이음 → C 24 ≈ E 31 (판매처 "30단계 전후 ≈ 1,100μm"과 맞음)
+        날 이동량 방식에서는 30μm ÷ 22μm로 환산 */
 'use strict';
 let GMODE = Store.get('grindMode', 'meas'); if (!['meas', 'axis', 'range'].includes(GMODE)) GMODE = 'meas';
 const MK = (120 - 68) / (40 - 23), MB = 68 - MK * 23;
@@ -14,12 +17,15 @@ const cOfK = k => GMODE === 'meas' ? (k - MB) / MK : GMODE === 'axis' ? k * 20 /
 const kOf = c => Math.round(kOfF(c));
 const kFmt = k => `${Math.floor(k / 10)}.${k % 10}`;
 const ekOfF = c => 8.5 + (c - 19.5) * 5.5 / 9, cOfEk = e => 19.5 + (e - 8.5) * 9 / 5.5;
+const e80OfF = c => GMODE === 'axis' ? c * 30 / 22 : 9.5 + (c - 11) * 23 / 14;
+const cOfE80 = e => GMODE === 'axis' ? e * 22 / 30 : 11 + (e - 9.5) * 14 / 23;
 function kParse(v) { v = String(v).trim(); const m = v.match(/^(\d{1,2})(?:\.(\d))?$/); if (!m) return NaN; return +m[1] * 10 + (m[2] ? +m[2] : 0); }
 const num = v => String(v).trim() === '' ? NaN : +v;
 const GR = {
   comandante: { n: '코만단테 C40', u: '클릭', d: 1, lo: 0, hi: 50, info: () => '1클릭 30μm, 최대 50클릭', toC: v => v, fromC: c => c, fmt: v => String(Math.round(v)), parse: num, hint: () => '영점(완전히 닫은 상태)에서 연 클릭 수' },
   kultra: { n: '1Zpresso K-Ultra', u: '숫자.클릭', d: 1, lo: 0, hi: 120, info: () => (GMODE === 'meas' ? '영상 실측 비교 기준 (23클릭 ≈ 6.8)' : GMODE === 'axis' ? '1클릭 20μm' : '추출 방식별 권장 범위로 환산') + ', 최대 120클릭(12.0)', toC: cOfK, fromC: kOfF, fmt: v => kFmt(Math.round(v)), parse: kParse, hint: v => { const k = Math.round(v); return `숫자 ${Math.floor(k / 10)}에서 ${k % 10}클릭 더 (영점부터 ${k}클릭)`; } },
   ek43: { n: '말코닉 EK43', u: '다이얼', d: .5, lo: 0, hi: 16, info: () => '가이드북 대응값 기준, 다이얼 0~16', toC: cOfEk, fromC: ekOfF, fmt: v => (Math.round(v * 2) / 2).toFixed(1), parse: num, hint: () => '다이얼 눈금 (0.5 단위로 반올림)' },
+  e80: { n: '홀츠클로츠 E80', u: '단계', d: 1, lo: 1, hi: 80, info: () => (GMODE === 'axis' ? '1단계 22μm로 환산' : '권장 범위 맞춤 (드립 25~40, 에스프레소 4~15)') + ', 최대 80단계', toC: cOfE80, fromC: e80OfF, fmt: v => String(Math.round(v)), parse: num, hint: () => '다이얼 단계 (분쇄하면서 돌리기)' },
   micron: { n: '입자 크기 (μm)', u: 'μm', d: 30, info: () => GMODE === 'meas' ? '영상 실측값 사이를 이은 추정' : '코만단테 클릭 × 30μm', toC: cOfUm, fromC: umOf, fmt: v => String(Math.round(v / 10) * 10), parse: num, hint: () => '가루 크기 중간값 기준 대략값' } };
 function grFmt(id, c) { const g = GR[id], v = g.fromC(c); if (g.lo != null && v < g.lo) return g.lo + ' 미만'; if (g.hi != null && v > g.hi) return g.hi + ' 초과'; return g.fmt(v); }
 function grindTiles(c, sub) {
@@ -27,6 +33,7 @@ function grindTiles(c, sub) {
   return `<div class="grind">
    <div class="g"><span class="k">코만단테</span><span class="v">${c}<small>클릭</small></span><span class="s">${sub || '영점에서 연 클릭'}</span></div>
    <div class="g"><span class="k">K-Ultra</span><span class="v">${kFmt(k)}</span><span class="s">숫자 ${Math.floor(k / 10)}에서 ${k % 10}클릭</span></div>
+   <div class="g"><span class="k">E80</span><span class="v">${grFmt('e80', c)}<small>단계</small></span><span class="s">홀츠클로츠 전동</span></div>
    <div class="g"><span class="k">EK43</span><span class="v">${grFmt('ek43', c)}</span><span class="s">≈ ${Math.round(umOf(c) / 10) * 10}μm</span></div></div>`;
 }
 

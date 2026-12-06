@@ -7,7 +7,7 @@ GitHub Pages로 배포: https://isbg9493-pixel.github.io/coffee/ (main 브랜치
 - `index.html` — 화면 뼈대, 하단 탭 6개(오늘·레시피·분쇄도·취향·맛지도·카페)
 - `css/app.css` — 디자인 토큰(Gowun Batang + IBM Plex Sans KR, 따뜻한 베이지·벽돌색), 라이트/다크
 - `js/core.js` — 공용: 저장소(Store, localStorage `ct.` 접두사), 산지 D·가공 P·품종 VARS, 맛 분류 CAT, profile()
-- `js/grind.js` — 코만단테 기준 그라인더 환산(K-Ultra·EK43·μm), 분쇄도 탭
+- `js/grind.js` — 코만단테 기준 그라인더 환산(K-Ultra·홀츠클로츠 E80·EK43·μm), 분쇄도 탭
 - `js/brew.js` — 레시피 엔진(배전·가공·디카페인·피드백 반영), 오늘 탭, 레시피 탭(목록·상세·편집)
 - `js/quiz.js` — 4축 취향 테스트(B/D·F/S·C/W·R/E) → 유형 이름, 원두·레시피 추천
 - `js/map.js` — 맛지도(d3 + world-atlas CDN), 2026 핫한 농장 카드, 마셔본 원두 기록

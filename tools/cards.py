@@ -18,6 +18,7 @@ FL = {'thin': '가늘게', 'mid': '중간', 'thick': '굵게'}
 # grind.js 의 "영상 실측 비교" 방식과 같은 계산
 MK = (120 - 68) / (40 - 23); MB = 68 - MK * 23
 def kfmt(c): k = round(MK * c + MB); return f"{k // 10}.{k % 10}"
+def e80(c): return str(round(9.5 + (c - 11) * 23 / 14))
 def ek(c): return f"{round((8.5 + (c - 19.5) * 5.5 / 9) * 2) / 2:.1f}"
 def mmss(s): return f"{s // 60}:{s % 60:02d}"
 
@@ -88,9 +89,9 @@ def card(r, out):
     # 분쇄도 띠
     c = r['cRoast']['light'] if r.get('cRoast') else r['c']
     rr(d, (PAD, y, W - PAD, y + 76), 20, fill=INK)
-    g = f"코만단테 {c}클릭   ·   K-Ultra {kfmt(c)}   ·   EK43 {ek(c)}"
+    g = f"코만단테 {c}클릭 · K-Ultra {kfmt(c)} · E80 {e80(c)}단계 · EK43 {ek(c)}"
     d.text((PAD + 26, y + 18), '분쇄도', font=MED(24), fill='#C1B3A9')
-    d.text((PAD + 130, y + 14), g, font=BOLD(30), fill='#FFFFFF')
+    d.text((PAD + 130, y + 17), g, font=BOLD(26), fill='#FFFFFF')
     y += 100
     if r.get('bypass'):
         d.text((PAD, y - 8), f"추출 후 물 {r['bypass']}g 섞기 (바이패스)", font=MED(24), fill=ACC); y += 32
