@@ -10,6 +10,23 @@ const TasteMap = (() => {
   const meter = (label, v, c) => `<div class="m">${label} ${v}<span class="t"><span class="f" style="width:${v * 20}%;background:${c}"></span></span></div>`;
   const stars = n => '★'.repeat(n || 0) + '☆'.repeat(5 - (n || 0));
   const M = () => BEANS.filter(b => !b.blend && DBY[b.origin]);
+  let FARMS = { farms: [] };
+  const farmBeans = f => { let re; try { re = new RegExp(f.m); } catch (e) { return []; } return BEANS.filter(b => re.test(b.name) && (!f.o || b.origin === f.o)); };
+  function farms() {
+    const el = $('mfarms'); if (!el || !FARMS.farms.length) return;
+    el.innerHTML = `<div class="hrow"><h2>2026 핫한 원두 농장</h2><span class="cnt">대회 성적·경매가 기준 · ${esc(FARMS.asof)}</span></div>
+     <p class="tip">${esc(FARMS.tip)}</p>
+     <div class="farms">${FARMS.farms.map((f, i) => { const bs = farmBeans(f); return `<article class="farm" id="farm-${i}">
+      <div class="fhead"><span class="fcc">${esc(f.cc)}</span><span class="badge v">${esc(f.badge)}</span></div>
+      <h3>${esc(f.n)}</h3>${f.who ? `<div class="by">${esc(f.who)}</div>` : ''}
+      <p class="notes">${esc(f.d)}</p>
+      ${f.pick && okUrl(f.pick[1]) ? `<a class="fpick" href="${f.pick[1]}" target="_blank" rel="noopener"><b>가성비 픽</b> ${esc(f.pick[0])}</a>` : ''}
+      ${bs.length ? `<div class="fsell"><b>지금 언스페셜티 판매 중 ${bs.length}개</b>${bs.slice(0, 4).map(b => `<button type="button" class="fbean" data-brew="${b.pid}">${esc(b.roaster)} · ${esc(b.name)}<span>레시피 보기 →</span></button>`).join('')}</div>` : ''}
+      <div class="bact">${okUrl(f.us) ? `<a class="tbtn sm" href="${f.us}" target="_blank" rel="noopener">언스페셜티에서 찾기</a>` : ''}${okUrl(f.nv) ? `<a class="tbtn sm" href="${f.nv}" target="_blank" rel="noopener">최저가 비교</a>` : ''}${f.o ? `<button type="button" class="tbtn sm" data-forig="${f.o}">산지 맛 보기</button>` : ''}</div></article>`; }).join('')}</div>
+     <p class="note">출처: ${esc(FARMS.src)}</p>`;
+    el.querySelectorAll('[data-brew]').forEach(x => x.onclick = () => { const b = BEANS.find(m => m.pid === +x.dataset.brew); if (b) { App.tab('brew'); Brew.setBean(b, '2026 핫한 농장에서 고른 원두예요.'); } });
+    el.querySelectorAll('[data-forig]').forEach(x => x.onclick = () => { st.o = +x.dataset.forig; render(); $('mlist').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  }
   function vlink(s) { return String(s || '').split(/\s*[,/]\s*/).map(tok => { const id = VK[tok.replace(/\(.*?\)/g, '').trim().toLowerCase()]; return id ? `<button type="button" class="vl" data-v="${id}">${esc(tok)}</button>` : esc(tok); }).join(', '); }
   function visible(d) {
     if (st.o !== null) return d[0] === st.o;
@@ -41,7 +58,7 @@ const TasteMap = (() => {
       const r = REG[d[3]];
       if (d[3] !== last) { last = d[3]; html += `<section class="region"><h2><span class="sw big" style="background:var(${r.c})"></span>${r.n}</h2><p>${r.d}</p></section>`; }
       const ps = d[5].filter(x => st.p === 'all' || x[0] === st.p), mine = recsOf(d[0]).filter(x => st.p === 'all' || x.proc === st.p);
-      html += `<article class="ocard"><div class="ct"><span class="num" style="background:var(${r.c})">${d[0]}</span>${d[1]}${recsOf(d[0]).length ? `<span class="tasted">${recsOf(d[0]).length}잔</span>` : ''}</div>${d[6] ? `<div class="var"><b>대표 품종</b> ${vlink(d[6])}</div>` : ''}` +
+      html += `<article class="ocard"><div class="ct"><span class="num" style="background:var(${r.c})">${d[0]}</span>${d[1]}${recsOf(d[0]).length ? `<span class="tasted">${recsOf(d[0]).length}잔</span>` : ''}</div>${d[6] ? `<div class="var"><b>대표 품종</b> ${vlink(d[6])}</div>` : ''}${(fs => fs.length ? `<div class="var"><b>2026 핫한 농장</b> ${fs.map(([f, i]) => `<button type="button" class="vl" data-farm="${i}">${esc(f.n)}</button>`).join(', ')}</div>` : '')(FARMS.farms.map((f, i) => [f, i]).filter(([f]) => f.o === d[0]))}` +
         ps.map(x => { const p = P[x[0]]; return `<div class="pr"><div class="ph"><span class="sq" style="background:${p.c}"></span>${p.n}</div><div class="meters">${meter('바디', x[1], p.c)}${meter('산미', x[2], p.c)}${meter('향', x[3], p.c)}</div><div class="notes">${x[4]}</div></div>`; }).join('') +
         market(d) + `<div class="mine">${mine.length ? `<h3>내가 마셔본 원두</h3>${mine.map(recHTML).join('')}` : ''}<button class="addsm" data-add="${d[0]}">이 산지 원두 기록하기</button></div></article>`;
     });
@@ -54,6 +71,7 @@ const TasteMap = (() => {
     L.querySelectorAll('[data-add]').forEach(b => b.onclick = () => openForm(null, +b.dataset.add));
     L.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => openForm(recs.find(r => r.id === b.dataset.edit)));
     L.querySelectorAll('[data-v]').forEach(b => b.onclick = () => showVar(b.dataset.v));
+    L.querySelectorAll('[data-farm]').forEach(b => b.onclick = () => { const el = $('farm-' + b.dataset.farm); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('hl'); setTimeout(() => el.classList.remove('hl'), 1600); } });
     L.querySelectorAll('[data-bean]').forEach(x => x.onclick = () => { const b = BEANS.find(m => m.pid === +x.dataset.bean); if (b) { openForm(null, b.origin); $('f-proc').value = b.proc || ''; $('f-roaster').value = b.roaster; $('f-name').value = b.name; $('f-var').value = b.variety || ''; $('f-memo').value = '컵노트: ' + b.notes; } });
     L.querySelectorAll('[data-brew]').forEach(x => x.onclick = () => { const b = BEANS.find(m => m.pid === +x.dataset.brew); if (b) { App.tab('brew'); Brew.setBean(b, '맛지도에서 고른 원두예요.'); } });
     if (window.d3) { d3.selectAll('#map .mk').attr('opacity', d => visible(d) ? 1 : .22); d3.selectAll('#map .ring').attr('opacity', d => tasted(d) ? 1 : 0); }
@@ -123,5 +141,5 @@ const TasteMap = (() => {
     });
     $('mfab').onclick = () => openForm(null, st.o || 1);
   }
-  return { show() { if (!drawn) { drawn = true; recs = Store.get('mapRecs', []); guides(); initForm(); render(); drawMap(); } else { recs = Store.get('mapRecs', []); render(); } } };
+  return { setFarms(x) { if (x && Array.isArray(x.farms)) FARMS = x; }, show() { if (!drawn) { drawn = true; recs = Store.get('mapRecs', []); guides(); farms(); initForm(); render(); drawMap(); } else { recs = Store.get('mapRecs', []); render(); } } };
 })();

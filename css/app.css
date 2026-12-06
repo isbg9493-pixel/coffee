@@ -244,3 +244,19 @@ body.noscroll{overflow:hidden}
 .lbscroll{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:0 12px calc(16px + env(safe-area-inset-bottom,0px));touch-action:pan-x pan-y pinch-zoom}
 .lbscroll img{display:block;width:100%;max-width:720px;margin:0 auto;border-radius:10px;cursor:zoom-in}
 .lb.zoom .lbscroll img{width:200%;max-width:none;cursor:zoom-out}
+
+/* 2026 핫한 농장 */
+.farms{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:4px 16px 8px;scrollbar-width:none}
+.farms::-webkit-scrollbar{display:none}
+.farm{flex:0 0 82%;max-width:340px;scroll-snap-align:start;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:6px;transition:box-shadow .6s}
+.farm.hl{box-shadow:0 0 0 3px var(--accent)}
+.farm h3{margin:0;font-family:var(--display);font-size:19px;line-height:1.3}
+.fhead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.fcc{font-size:11px;font-weight:600;letter-spacing:.08em;color:var(--accent)}
+.fpick{display:block;background:var(--soft);border-radius:12px;padding:8px 12px;font-size:13px;line-height:1.5;text-decoration:none}
+.fpick b{color:var(--accent);margin-right:4px}
+.fsell{display:flex;flex-direction:column;gap:4px;font-size:12px}
+.fsell b{color:var(--ok)}
+.fbean{border:1px solid var(--line);background:transparent;border-radius:10px;padding:6px 10px;text-align:left;font-size:12px;line-height:1.4;display:flex;flex-direction:column}
+.fbean span{color:var(--accent);font-size:11px}
+.farm .bact{margin-top:auto;padding-top:6px}

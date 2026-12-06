@@ -10,15 +10,15 @@ GitHub Pages로 배포: https://isbg9493-pixel.github.io/coffee/ (main 브랜치
 - `js/grind.js` — 코만단테 기준 그라인더 환산(K-Ultra·EK43·μm), 분쇄도 탭
 - `js/brew.js` — 레시피 엔진(배전·가공·디카페인·피드백 반영), 오늘 탭, 레시피 탭(목록·상세·편집)
 - `js/quiz.js` — 4축 취향 테스트(B/D·F/S·C/W·R/E) → 유형 이름, 원두·레시피 추천
-- `js/map.js` — 맛지도(d3 + world-atlas CDN), 마셔본 원두 기록
+- `js/map.js` — 맛지도(d3 + world-atlas CDN), 2026 핫한 농장 카드, 마셔본 원두 기록
 - `js/cafes.js` — 커피 맛집 리스트, 가볼래요/가봤어요, 직접 추가
 - `js/app.js` — 탭 이동, 데이터 로드, 백업·복원
 - `data/*.json` — 생성 파일. 직접 고치지 말고 `tools/`의 파이썬을 고친 뒤 다시 생성
 - `img/recipes/<id>.png` — 레시피 한판 요약 카드 (tools/cards.py로 생성)
 
 ## 데이터 수정 순서
-1. `tools/recipes.py`·`tools/beans.py`·`tools/cafes.py` 수정
-2. 저장소 루트에서 `python3 tools/recipes.py && python3 tools/beans.py && python3 tools/cafes.py && python3 tools/cards.py`
+1. `tools/recipes.py`·`tools/beans.py`·`tools/cafes.py`·`tools/farms.py`(2026 핫한 농장) 수정
+2. 저장소 루트에서 `python3 tools/recipes.py && python3 tools/beans.py && python3 tools/cafes.py && python3 tools/farms.py && python3 tools/cards.py`
 3. 레시피 id는 바꾸지 않기 (사용자의 수정본 `ov_<id>`·숨김·기록이 id에 묶여 있음)
 
 ## 규칙
