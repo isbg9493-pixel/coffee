@@ -55,6 +55,7 @@ a{color:inherit}
 .confirm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;background:var(--soft);border-radius:12px;padding:10px 12px}
 .badge{font-size:11px;border-radius:999px;padding:1px 8px;border:1px solid var(--line);color:var(--sub);white-space:nowrap;font-family:var(--body);font-weight:500}
 .badge.wp{color:#fff;background:var(--accent);border-color:var(--accent);margin-left:6px;vertical-align:2px}
+.badge.off{color:var(--sub);border-style:dashed;margin-left:6px;vertical-align:2px}
 .badge.v{color:var(--ok);border-color:currentColor}.badge.ice{color:#2a78d6;border-color:currentColor}
 
 /* 원두·분쇄도 */

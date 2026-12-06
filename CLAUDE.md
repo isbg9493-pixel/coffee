@@ -31,6 +31,8 @@ GitHub Pages로 배포: https://isbg9493-pixel.github.io/coffee/ (main 브랜치
   - 판매 원두: https://unspecialty.com/product/all_beans.html?cate_no=85
   - 월픽: https://unspecialty.com/product/monthly_pick.html?cate_no=79 의 맨 위 "N월 커피 월픽" 상품 → PICK(label·pid·roaster·from·to·url), 그 상품 옵션 원두 → PB(번호 PICK.pid*1000+n)
   - 월픽 로스터리 원두와 PB는 beans.json에서 월픽=1 → 앱 곳곳에 "N월 월픽" 배지. PICK.to가 지나면 앱이 배지를 자동으로 숨김
+  - OLD(판매 종료 보관함): 몰에서 사라진 원두도 이미 산 사람이 계속 고를 수 있게 절대 지우지 않음. B에서 빠진 원두·지난 달 PB는 OLD로 옮김(지난 월픽 옵션은 `opts(상품번호, 로스터리, "N월 월픽", [이름…])`)
+  - 판매 종료 원두는 오늘 탭 검색·자동완성에만 나오고(회색 "판매 종료" 배지), 맛지도 판매 목록·농장·취향 추천에서는 빠짐(`onSale()`)
 - 코드 응답은 항상 파일 전체로, 반말 친근한 한국어 UI 문구 유지.
 
 ## 다음에 해 볼 것

@@ -144,7 +144,7 @@ const Brew = (() => {
     <section class="bean"><div class="hrow"><h2>원두</h2></div>
      <div class="nm">${esc(p.roaster ? p.roaster + ' ' : '')}${esc(p.name)}${wpBadge(cur.base)}</div><div class="tg">${tags.map(esc).join(' · ')}</div>
      ${p.notes && p.notes !== p.name ? `<div class="tg">${esc(p.notes)}</div>` : ''}${cur.note ? `<div class="note">${esc(cur.note)}</div>` : ''}
-     ${cur.base && cur.base.buy ? `<a class="link sm" href="${esc(linkOf(buyUrl(cur.base)))}" target="_blank" rel="noopener">${isPick(cur.base) ? `${esc(PICK.label)} 상품 보기 →` : '언스페셜티에서 보기 →'}</a>` : ''}</section>
+     ${cur.base && cur.base.buy ? `<a class="link sm" href="${esc(linkOf(buyUrl(cur.base)))}" target="_blank" rel="noopener">${isPick(cur.base) ? `${esc(PICK.label)} 상품 보기 →` : cur.base.sold ? '언스페셜티 상품 페이지 (판매 종료) →' : '언스페셜티에서 보기 →'}</a>` : ''}</section>
     <section><div class="hrow"><h2>분쇄도</h2><button type="button" class="link" data-go="grind">변환기 열기</button></div>
      ${grindTiles(g.c)}
      ${g.adj.length ? `<div class="adj">${g.adj.map(([d, w]) => `<span class="chip">${d > 0 ? '+' + d : d < 0 ? d : '±0'} ${esc(w)}</span>`).join('')}</div>` : ''}
@@ -197,18 +197,18 @@ const Brew = (() => {
   }
   function init() {
     drawOpts(); drawHist();
-    const bl = BEANS.slice().sort((a, b) => isPick(b) - isPick(a));
-    $('beanlist').innerHTML = bl.map(b => `<option value="${esc(labelOf(b))}">${isPick(b) ? esc(PICK.label) : ''}</option>`).join('');
+    const rank = b => isPick(b) ? 0 : b.sold ? 2 : 1, bl = BEANS.slice().sort((a, b) => rank(a) - rank(b));
+    $('beanlist').innerHTML = bl.map(b => `<option value="${esc(labelOf(b))}">${isPick(b) ? esc(PICK.label) : b.sold ? esc((b.pk ? b.pk + ' · ' : '') + '판매 종료') : ''}</option>`).join('');
     drawPick();
     $('q').addEventListener('input', () => { $('msg').textContent = ''; });
     $('ask').addEventListener('submit', e => {
       e.preventDefault(); const text = $('q').value.trim();
       if (!text) { $('msg').textContent = '원두 이름이나 봉투 문구를 적어 주세요.'; $('q').focus(); return; }
       const hit = BEANS.find(b => labelOf(b) === text) || BEANS.find(b => b.name === text);
-      if (hit) setBean(hit, '언스페셜티 원두 정보 그대로 썼어요.'); else setBean(parseLocal(text), '적어 준 단어로 원두를 파악했어요. 산지·가공·배전이 다르면 위 칩으로 바꿔 주세요.');
+      if (hit) setBean(hit, hit.sold ? (hit.notes ? '지금은 몰에서 안 팔지만 예전 정보 그대로 썼어요.' : '지난 월픽 원두예요. 컵노트는 상품명에서 산지·가공만 읽었어요.') : '언스페셜티 원두 정보 그대로 썼어요.'); else setBean(parseLocal(text), '적어 준 단어로 원두를 파악했어요. 산지·가공·배전이 다르면 위 칩으로 바꿔 주세요.');
       top();
     });
-    const ex = BEANS.find(b => b.origin === 1 && b.proc === 'w') || BEANS[0];
+    const ex = onSale().find(b => b.origin === 1 && b.proc === 'w') || BEANS[0];
     if (ex) setBean(ex, '예시 원두예요. 위에 내 원두를 적어 보세요.');
   }
   return { init, setBean, show, pick(id) { st.rid = id; st.dose = null; if (cur) show(); }, refresh: () => { if (cur) show(); }, setPrefs(drip, ice) { if (DRIP[drip]) st.drip = drip; st.ice = !!ice; keep(); drawOpts(); } };

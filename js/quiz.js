@@ -43,7 +43,7 @@ const Quiz = (() => {
     return { bd, fs, cw, p };
   }
   function recommendBeans(r) {
-    return BEANS.filter(b => !r.decaf || b.decaf).map(b => {
+    return onSale().filter(b => !r.decaf || b.decaf).map(b => {
       const x = beanVec(b), d = (r.v.bd - x.bd) ** 2 + (r.v.fs - x.fs) ** 2 + .8 * (r.v.cw - x.cw) ** 2;
       return { b, x, s: -d };
     }).sort((a, b) => b.s - a.s).slice(0, 6);

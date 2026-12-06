@@ -9,9 +9,9 @@ const TasteMap = (() => {
   const tasted = d => recsOf(d[0]).length > 0;
   const meter = (label, v, c) => `<div class="m">${label} ${v}<span class="t"><span class="f" style="width:${v * 20}%;background:${c}"></span></span></div>`;
   const stars = n => '★'.repeat(n || 0) + '☆'.repeat(5 - (n || 0));
-  const M = () => BEANS.filter(b => !b.blend && DBY[b.origin]);
+  const M = () => onSale().filter(b => !b.blend && DBY[b.origin]);
   let FARMS = { farms: [] };
-  const farmBeans = f => { let re; try { re = new RegExp(f.m); } catch (e) { return []; } return BEANS.filter(b => re.test(b.name) && (!f.o || b.origin === f.o)); };
+  const farmBeans = f => { let re; try { re = new RegExp(f.m); } catch (e) { return []; } return onSale().filter(b => re.test(b.name) && (!f.o || b.origin === f.o)); };
   function farms() {
     const el = $('mfarms'); if (!el || !FARMS.farms.length) return;
     el.innerHTML = `<div class="hrow"><h2>2026 핫한 원두 농장</h2><span class="cnt">대회 성적·경매가 기준 · ${esc(FARMS.asof)}</span></div>
