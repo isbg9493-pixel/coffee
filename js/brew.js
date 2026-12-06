@@ -249,7 +249,7 @@ const Brew = (() => {
   }
   function drawDrop() {
     const ul = $('qdrop'), q = $('q'), text = q.value.trim();
-    const all = text ? search(text) : []; dd.list = all.slice(0, 8); if (dd.i >= dd.list.length) dd.i = dd.list.length - 1;
+    const all = text ? search(text) : []; dd.list = all.slice(0, 30); if (dd.i >= dd.list.length) dd.i = dd.list.length - 1;
     if (!text) { ul.hidden = true; q.setAttribute('aria-expanded', 'false'); return; }
     const toks = [...new Set(text.split(/\s+/).filter(Boolean).flatMap(t => [t, NORM.reduce((x, [r, w]) => x.replace(r, w), t)]))].map(t => esc(t));
     ul.innerHTML = dd.list.map((b, i) => { const d = DBY[b.origin], p = P[b.proc]; return `<li role="option" id="qo${i}" aria-selected="${i === dd.i}" data-qi="${i}" class="${b.sold ? 'sold' : ''}">
@@ -277,8 +277,15 @@ const Brew = (() => {
       else if (e.key === 'Enter' && dd.i >= 0) { e.preventDefault(); choose(dd.list[dd.i]); }
       else if (e.key === 'Escape') { e.preventDefault(); closeDrop(); }
     });
-    /* pointerdown에서 고르면 입력칸 blur보다 먼저 처리돼요 */
-    ul.addEventListener('pointerdown', e => { const li = e.target.closest('[data-qi]'); if (!li) return; e.preventDefault(); const b = dd.list[+li.dataset.qi]; if (b) choose(b); });
+    /* 손가락을 대자마자 고르면 스크롤이 안 돼요 → 떼었을 때(click)만 고르고, 움직였으면 스크롤로 봐요.
+       마우스는 pointerdown 기본 동작을 막아 입력칸 포커스를 유지해요 (터치는 막지 않아야 스크롤이 돼요). */
+    let down = null;
+    ul.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, moved: false }; if (e.pointerType === 'mouse') e.preventDefault(); });
+    ul.addEventListener('pointermove', e => { if (down && (Math.abs(e.clientX - down.x) > 8 || Math.abs(e.clientY - down.y) > 8)) down.moved = true; });
+    ul.addEventListener('pointercancel', () => { if (down) down.moved = true; });
+    ul.addEventListener('click', e => { const li = e.target.closest('[data-qi]'); if (!li || (down && down.moved)) { down = null; return; } down = null; const b = dd.list[+li.dataset.qi]; if (b) choose(b); });
+    /* 목록을 스크롤하면 키보드를 내려서 목록을 더 넓게 보여 줘요 */
+    ul.addEventListener('scroll', () => { if (document.activeElement === q) q.blur(); }, { passive: true });
     document.addEventListener('pointerdown', e => { if (!e.target.closest('.qwrap')) closeDrop(); });
   }
   function init() {
