@@ -12,7 +12,7 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
 const Store = {
   get(k, def) { try { const v = localStorage.getItem('ct.' + k); return v == null ? def : JSON.parse(v); } catch (e) { return def; } },
   set(k, v) { try { localStorage.setItem('ct.' + k, JSON.stringify(v)); return true; } catch (e) { toast('저장 공간이 부족해요. 설정에서 백업 후 정리해 주세요.'); return false; } },
-  keys: ['hist', 'prefs', 'myRecipes', 'hidden', 'mapRecs', 'mapState', 'quiz', 'cafeMarks', 'myCafes', 'grind', 'grindMode', 'tab'],
+  keys: ['hist', 'prefs', 'myRecipes', 'hidden', 'mapRecs', 'mapState', 'quiz', 'cafeMarks', 'myCafes', 'grind', 'grindMode', 'tab', 'sub'],
   dump() { const o = {}; this.keys.forEach(k => { const v = this.get(k, null); if (v != null) o[k] = v; }); return { app: 'today-coffee', v: 1, at: new Date().toISOString(), data: o }; },
   load(obj) { if (!obj || obj.app !== 'today-coffee' || typeof obj.data !== 'object') throw new Error('bad'); this.keys.forEach(k => { if (k in obj.data) this.set(k, obj.data[k]); }); }
 };

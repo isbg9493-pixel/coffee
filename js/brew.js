@@ -141,6 +141,8 @@ const Brew = (() => {
     document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { st.ice = b.dataset.t === 'ice'; st.rid = null; st.dose = null; keep(); drawOpts(); if (cur) show(); });
     $('tastes').innerHTML = Object.entries(TASTE).map(([k, n]) => `<button type="button" class="opt" data-ta="${k}" aria-pressed="${st.taste === k}">${n}</button>`).join('');
     document.querySelectorAll('[data-ta]').forEach(b => b.onclick = () => { st.taste = b.dataset.ta; st.rid = null; st.dose = null; keep(); drawOpts(); if (cur) show(); });
+    const RN = { auto: '배전 자동', light: '약배전', medium: '중배전', dark: '강배전' };
+    $('condsum').textContent = [DRIP[st.drip], st.ice ? '아이스' : '핫', RN[st.roast], TASTE[st.taste]].join(' · ');
     document.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { st.roast = b.dataset.r; drawOpts(); if (cur) { cur.p = profile(Object.assign({}, cur.base, st.roast === 'auto' ? {} : { roast: st.roast })); st.dose = null; show(); } });
   }
   function tasteMsg(r, t, m46) {
@@ -170,9 +172,14 @@ const Brew = (() => {
     const d = DBY[p.origin], pp = P[p.proc], v = p.vid && VBY[p.vid];
     const tags = [d ? d[1].split(' ')[0] : (p.blend ? '블렌드' : ''), pp ? pp.n : '', v ? v.n : p.variety, RT[p.roast] + (st.roast === 'auto' ? ' (추정)' : ''), p.decaf ? '디카페인' : ''].filter(Boolean);
     $('out').innerHTML = `
-    <section class="bean"><div class="hrow"><h2>원두</h2></div>
-     <div class="nm">${esc(p.roaster ? p.roaster + ' ' : '')}${esc(p.name)}${wpBadge(cur.base)}</div><div class="tg">${tags.map(esc).join(' · ')}</div>
-     ${p.notes && p.notes !== p.name ? `<div class="tg">${esc(p.notes)}</div>` : ''}${cur.note ? `<div class="note">${esc(cur.note)}</div>` : ''}
+    <section class="hero" aria-label="오늘의 한 잔">
+     <div class="hk">${esc(p.roaster || '오늘의 한 잔')}${wpBadge(cur.base)}</div>
+     <div class="nm">${esc(p.name)}</div><div class="tg">${tags.map(esc).join(' · ')}</div>
+     ${p.notes && p.notes !== p.name ? `<div class="tg">${esc(p.notes)}</div>` : ''}
+     <div class="big3"><div><span>분쇄</span><b>${g.c}</b><small>코만단테</small></div><div><span>물</span><b>${T}°</b><small>${T !== T0 ? `${T > T0 ? '+' : ''}${T - T0}°C 맛 기준` : 'C'}</small></div><div><span>${iceG ? '얼음' : '비율'}</span><b>${iceG ? iceG + 'g' : '1:' + (Math.round(total / st.dose * 10) / 10)}</b><small>${st.dose}g · ${total}g</small></div></div>
+     <div class="hrec">추천 레시피 <b>${esc(r.n)}${conv ? ' 아이스' : ''}</b> · ${esc(r.by)}</div>
+     <button type="button" class="go" id="bmgo">레시피 따라 내리기</button>
+     ${cur.note ? `<div class="note">${esc(cur.note)}</div>` : ''}
      ${cur.base && cur.base.buy ? `<a class="link sm" href="${esc(linkOf(buyUrl(cur.base)))}" target="_blank" rel="noopener">${isPick(cur.base) ? `${esc(PICK.label)} 상품 보기 →` : cur.base.sold ? '언스페셜티 상품 페이지 (판매 종료) →' : '언스페셜티에서 보기 →'}</a>` : ''}</section>
     <section><div class="hrow"><h2>분쇄도</h2><button type="button" class="link" data-go="grind">변환기 열기</button></div>
      ${grindTiles(g.c)}
@@ -200,6 +207,7 @@ const Brew = (() => {
     $('dp').onclick = () => { st.dose = Math.min(100, st.dose + 1); show(); };
     document.querySelectorAll('#out [data-fb]').forEach(b => b.onclick = () => saveBrew(b.dataset.fb, g.c));
     document.querySelectorAll('#out [data-go]').forEach(b => b.onclick = () => App.tab(b.dataset.go));
+    $('bmgo').onclick = () => BrewMode.open({ title: r.n + (conv ? ' 아이스' : ''), sub: `${DRIP[st.drip]} · ${p.name}`, c: g.c, T, dose: st.dose, total: total + (iceG || 0), iceG, pre: r.pre, steps, onFb: fb => saveBrew(fb, g.c) });
   }
   function saveBrew(fb, c) {
     st.fb = fb; const p = cur.p;
@@ -264,7 +272,7 @@ const Brew = (() => {
   function choose(b) {
     $('q').value = labelOf(b); closeDrop(); $('msg').textContent = '';
     setBean(b, b.sold ? (b.notes ? '지금은 몰에서 안 팔지만 예전 정보 그대로 썼어요.' : '지난 월픽 원두예요. 컵노트는 상품명에서 산지·가공만 읽었어요.') : isPick(b) ? `${PICK.label} 원두예요.` : '언스페셜티 원두 정보 그대로 썼어요.');
-    $('q').blur(); top();
+    $('q').blur(); $('qgo').hidden = true; top();
   }
   function initDrop() {
     const q = $('q'), ul = $('qdrop'); HAY = null;
@@ -290,6 +298,8 @@ const Brew = (() => {
   }
   function init() {
     drawOpts(); drawHist();
+    $('condbtn').onclick = () => { const open = $('condp').hidden; $('condp').hidden = !open; $('condbtn').setAttribute('aria-expanded', String(open)); $('condbtn').textContent = open ? '닫기' : '바꾸기'; };
+    const qv = () => { $('qgo').hidden = !$('q').value.trim(); }; $('q').addEventListener('input', qv);
     drawPick(); initDrop();
     $('ask').addEventListener('submit', e => {
       e.preventDefault(); closeDrop(); const text = $('q').value.trim();
@@ -407,7 +417,8 @@ const Recipes = (() => {
      ${stepsHTML(r, steps, r.iceG ? sc(r.iceG, f) : 0)}
      ${r.note ? `<p class="tip">${esc(r.note)}</p>` : ''}${srcHTML(r)}
     </section>
-    <button type="button" class="useit" id="ruse">이 레시피를 내 원두에 맞추기</button>`;
+    <div class="rbtns"><button type="button" class="go" id="rbm">따라 내리기</button><button type="button" class="useit" id="ruse">이 레시피를 내 원두에 맞추기</button></div>`;
+    $('rbm').onclick = () => BrewMode.open({ title: r.n, sub: `${r.drip.map(k => DRIP[k]).join(', ')} · ${RT[rs.roast]}`, c, T, dose: rs.dose, total: total + (r.iceG ? sc(r.iceG, f) : 0), iceG: r.iceG ? sc(r.iceG, f) : 0, pre: r.pre, steps });
     $('rback').onclick = () => { rs.id = null; DELASK = false; draw(); };
     body().querySelectorAll('[data-rr]').forEach(b => b.onclick = () => { rs.roast = b.dataset.rr; rs.dose = null; drawDetail(); });
     $('rdm').onclick = () => { rs.dose = Math.max(5, rs.dose - 1); drawDetail(); };

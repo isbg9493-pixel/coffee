@@ -23,18 +23,22 @@
  <div class="date" id="date"></div>
 </header>
 <p class="msg bad" id="loadErr" hidden></p>
+<div class="subnav" id="subnav" role="group" aria-label="탐색" hidden><button type="button" data-sub="quiz">취향 테스트</button><button type="button" data-sub="map">맛지도</button><button type="button" data-sub="cafe">커피 맛집</button></div>
 
 <!-- 오늘: 원두 → 분쇄도·레시피 -->
 <div class="pane" id="paneBrew" role="tabpanel" aria-labelledby="tab-brew">
  <form class="ask" id="ask" novalidate>
-  <div><label class="lbl" for="q">오늘 내릴 원두</label>
-   <div class="qwrap"><div class="box"><input id="q" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="qdrop" placeholder="원두 이름·로스터리·컵노트 (예: 구지 워시드, 블랙문)"></div>
+  <div><label class="lbl vh" for="q">오늘 내릴 원두</label>
+   <div class="qwrap"><div class="box"><input id="q" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="qdrop" placeholder="원두 찾기 · 이름·로스터리·컵노트"></div>
    <ul class="qdrop" id="qdrop" role="listbox" aria-label="원두 검색 결과" hidden></ul></div></div>
+  <div class="cond"><div class="ct"><span class="lbl">내리는 조건</span><span id="condsum"></span></div><button type="button" class="tbtn" id="condbtn" aria-expanded="false" aria-controls="condp">바꾸기</button></div>
+  <div class="condp" id="condp" hidden>
+   <div><div class="lbl">드리퍼</div><div class="row" id="drips" role="group" aria-label="드리퍼"></div></div>
+   <div><div class="lbl">온도와 배전</div><div class="row" id="opts" role="group" aria-label="핫, 아이스, 배전도"></div></div>
+   <div><div class="lbl">원하는 맛</div><div class="row" id="tastes" role="group" aria-label="원하는 맛"></div></div>
+  </div>
+  <button type="submit" class="go" id="qgo" hidden>이 원두로 레시피 보기</button>
   <div id="wpick"></div>
-  <div><div class="lbl">드리퍼</div><div class="row" id="drips" role="group" aria-label="드리퍼"></div></div>
-  <div><div class="lbl">온도와 배전</div><div class="row" id="opts" role="group" aria-label="핫, 아이스, 배전도"></div></div>
-  <div><div class="lbl">원하는 맛</div><div class="row" id="tastes" role="group" aria-label="원하는 맛"></div></div>
-  <button type="submit" class="go">레시피 보기</button>
   <div class="msg" id="msg" role="status"></div>
  </form>
  <main id="out" class="stack"></main>
@@ -71,13 +75,13 @@
 </div>
 
 <!-- 취향 테스트 -->
-<div class="pane" id="paneQuiz" role="tabpanel" aria-labelledby="tab-quiz" hidden>
+<div class="pane" id="paneQuiz" role="tabpanel" aria-labelledby="tab-explore" hidden>
  <div class="hrow"><h2>나의 커피 유형</h2><span class="cnt">13문항 · 1분</span></div>
  <div id="quizBody" class="stack"></div>
 </div>
 
 <!-- 맛지도 -->
-<div class="pane" id="paneMap" role="tabpanel" aria-labelledby="tab-map" hidden>
+<div class="pane" id="paneMap" role="tabpanel" aria-labelledby="tab-explore" hidden>
  <p class="lead">산지와 가공방식에 따라 달라지는 바디·산미·향</p>
  <div class="stats" id="mstats"></div>
  <section id="mfarms"></section>
@@ -91,7 +95,7 @@
 </div>
 
 <!-- 카페 -->
-<div class="pane" id="paneCafe" role="tabpanel" aria-labelledby="tab-cafe" hidden>
+<div class="pane" id="paneCafe" role="tabpanel" aria-labelledby="tab-explore" hidden>
  <div class="hrow"><h2>커피 맛집</h2><span class="cnt">안스타 카페투어·레시피 영상 기준</span></div>
  <div id="cafeBody" class="stack"></div>
 </div>
@@ -104,13 +108,12 @@
 </div>
 
 <nav class="tabbar" role="tablist" aria-label="화면">
- <button type="button" role="tab" id="tab-brew" aria-controls="paneBrew" aria-selected="true"><span class="ic">☕</span>오늘</button>
- <button type="button" role="tab" id="tab-rec" aria-controls="paneRec" aria-selected="false"><span class="ic">📋</span>레시피</button>
- <button type="button" role="tab" id="tab-grind" aria-controls="paneGrind" aria-selected="false"><span class="ic">⚙︎</span>분쇄도</button>
- <button type="button" role="tab" id="tab-quiz" aria-controls="paneQuiz" aria-selected="false"><span class="ic">✦</span>취향</button>
- <button type="button" role="tab" id="tab-map" aria-controls="paneMap" aria-selected="false"><span class="ic">🌍</span>맛지도</button>
- <button type="button" role="tab" id="tab-cafe" aria-controls="paneCafe" aria-selected="false"><span class="ic">📍</span>카페</button>
+ <button type="button" role="tab" id="tab-brew" aria-controls="paneBrew" aria-selected="true"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M8 3.5c0 1 1 1.5 1 2.5M12 3.5c0 1 1 1.5 1 2.5"/></svg>오늘</button>
+ <button type="button" role="tab" id="tab-rec" aria-controls="paneRec" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 9h6M9 13h6M9 17h4"/></svg>레시피</button>
+ <button type="button" role="tab" id="tab-grind" aria-controls="paneGrind" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>분쇄도</button>
+ <button type="button" role="tab" id="tab-explore" aria-controls="paneQuiz" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>탐색</button>
 </nav>
+<div class="bm" id="bm" role="dialog" aria-modal="true" aria-labelledby="bmt" hidden></div>
 
 <dialog id="dlg" aria-labelledby="dlgt">
 <form class="sheet" id="frm" method="dialog" novalidate>
@@ -135,6 +138,7 @@
 <script src="js/grind.js" defer></script>
 <script src="js/brew.js" defer></script>
 <script src="js/rx.js" defer></script>
+<script src="js/bm.js" defer></script>
 <script src="js/quiz.js" defer></script>
 <script src="js/map.js" defer></script>
 <script src="js/cafes.js" defer></script>

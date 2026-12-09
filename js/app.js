@@ -3,9 +3,18 @@
 const App = (() => {
   const PANES = { brew: 'paneBrew', rec: 'paneRec', grind: 'paneGrind', quiz: 'paneQuiz', map: 'paneMap', cafe: 'paneCafe' };
   let ready = false, CN = 0;
+  /* 아래 탭은 4개(오늘·레시피·분쇄도·탐색). 탐색 안에 취향·맛지도·카페가 있어요 */
+  const SUB = ['quiz', 'map', 'cafe'];
   function tab(k) {
+    if (k === 'explore') k = Store.get('sub', 'quiz');
     if (!PANES[k]) k = 'brew';
-    Object.entries(PANES).forEach(([key, id]) => { $(id).hidden = key !== k; const b = $('tab-' + key); b.setAttribute('aria-selected', String(key === k)); });
+    const ex = SUB.includes(k);
+    Object.entries(PANES).forEach(([key, id]) => { $(id).hidden = key !== k; });
+    ['brew', 'rec', 'grind', 'explore'].forEach(t => $('tab-' + t).setAttribute('aria-selected', String(t === k || (t === 'explore' && ex))));
+    $('tab-explore').setAttribute('aria-controls', PANES[ex ? k : 'quiz']);
+    $('subnav').hidden = !ex;
+    $('subnav').querySelectorAll('[data-sub]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sub === k)));
+    if (ex) Store.set('sub', k);
     Store.set('tab', k);
     if (!ready) return;
     if (k === 'rec') Recipes.draw();
@@ -16,7 +25,8 @@ const App = (() => {
     window.scrollTo(0, 0);
   }
   async function start() {
-    Object.keys(PANES).forEach(k => $('tab-' + k).onclick = () => tab(k));
+    ['brew', 'rec', 'grind', 'explore'].forEach(k => $('tab-' + k).onclick = () => tab(k));
+    $('subnav').querySelectorAll('[data-sub]').forEach(b => b.onclick = () => tab(b.dataset.sub));
     const d = new Date(), days = ['일', '월', '화', '수', '목', '금', '토'];
     $('date').textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 ${days[d.getDay()]}요일`;
     try {

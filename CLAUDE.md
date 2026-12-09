@@ -4,13 +4,15 @@
 GitHub Pages로 배포: https://isbg9493-pixel.github.io/coffee/ (main 브랜치 루트)
 
 ## 구조
-- `index.html` — 화면 뼈대, 하단 탭 6개(오늘·레시피·분쇄도·취향·맛지도·카페)
+- `index.html` — 화면 뼈대, 하단 탭 4개(오늘·레시피·분쇄도·탐색). 탐색은 위쪽 버튼으로 취향·맛지도·카페를 고름(`#subnav`, 마지막 고른 곳 `ct.sub`)
+- 오늘 탭 = "한 잔 카드": 원두 검색 → 조건 한 줄 요약(바꾸기로 펼침) → 결과 카드(분쇄·물·비율 큰 숫자 + 레시피 따라 내리기) → 자세한 분쇄도·레시피
 - `css/app.css` — 디자인 토큰(Gowun Batang + IBM Plex Sans KR, 따뜻한 베이지·벽돌색), 라이트/다크
 - `js/core.js` — 공용: 저장소(Store, localStorage `ct.` 접두사), 산지 D·가공 P·품종 VARS, 맛 분류 CAT, profile()
 - `js/grind.js` — 코만단테 기준 그라인더 환산(K-Ultra·홀츠클로츠 E80·EK43·μm), 분쇄도 탭
 - `js/brew.js` — 레시피 엔진(배전·가공·디카페인·피드백 반영), 오늘 탭, 레시피 탭(목록·상세·편집)
 - `js/quiz.js` — 4축 취향 테스트(B/D·F/S·C/W·R/E) → 유형 이름, 원두·레시피 추천
 - `js/map.js` — 맛지도(d3 + world-atlas CDN), 2026 핫한 농장 카드, 마셔본 원두 기록
+- `js/bm.js` — 따라 내리기 화면(BrewMode.open): 타이머 원, "지금 Ng까지 부어 줘", 단계 자동 진행·진동·삐 소리·화면 꺼짐 방지, 끝나면 셨어요/좋았어요/썼어요 기록
 - `js/rx.js` — 영상으로 레시피 추가: "☕ 커피앱으로 보내기" 북마클릿(유튜브에서 자막 받아 앱 `#rx`로 postMessage, 유튜브 origin만 받음) + 붙여넣은 스크립트(■ 제목/링크 형식 포함) 규칙 기반 파싱 → 레시피 편집 폼
 - `js/cafes.js` — 커피 맛집 리스트, 가볼래요/가봤어요, 직접 추가, 메뉴·리뷰 요약(tools/cafe_info.py의 INFO), 내 사진(IndexedDB `ct-photos`, 기기에만·백업 제외), 네이버·구글 지도·블로그 바로가기
 - `js/app.js` — 탭 이동, 데이터 로드, 백업·복원
