@@ -258,15 +258,25 @@ const Brew = (() => {
   function drawDrop() {
     const ul = $('qdrop'), q = $('q'), text = q.value.trim();
     const all = text ? search(text) : []; dd.list = all.slice(0, 30); if (dd.i >= dd.list.length) dd.i = dd.list.length - 1;
-    if (!text) { ul.hidden = true; q.setAttribute('aria-expanded', 'false'); return; }
+    if (!text) { ul.hidden = true; if (!dd.composing) setA(q, 'aria-expanded', 'false'); return; }
     const toks = [...new Set(text.split(/\s+/).filter(Boolean).flatMap(t => [t, NORM.reduce((x, [r, w]) => x.replace(r, w), t)]))].map(t => esc(t));
     ul.innerHTML = dd.list.map((b, i) => { const d = DBY[b.origin], p = P[b.proc]; return `<li role="option" id="qo${i}" aria-selected="${i === dd.i}" data-qi="${i}" class="${b.sold ? 'sold' : ''}">
       <span class="qr"><span>${mark(b.roaster, toks)}</span>${wpBadge(b)}</span><span class="qn">${mark(b.name, toks)}</span>
       <span class="qm">${esc([d ? d[1].split(' ')[0] : (b.blend ? '블렌드' : ''), p ? p.n : '', b.variety, b.decaf ? '디카페인' : ''].filter(Boolean).join(' · '))}${b.notes ? ' — ' + mark(b.notes, toks) : ''}</span></li>`; }).join('')
       + (all.length > dd.list.length ? `<li class="qmore" aria-hidden="true">${all.length - dd.list.length}개 더 있어요. 단어를 더 넣어 보세요.</li>` : '')
       + (!all.length ? `<li class="qmore" aria-hidden="true">DB에 없는 원두예요. 그대로 "레시피 보기"를 누르면 적은 단어로 산지·가공을 잡아 줄게요.</li>` : '');
-    ul.hidden = false; q.setAttribute('aria-expanded', 'true');
-    if (dd.i >= 0) q.setAttribute('aria-activedescendant', 'qo' + dd.i); else q.removeAttribute('aria-activedescendant');
+    ul.hidden = false;
+    /* 한글 조합 중에는 입력칸의 속성을 건드리지 않아요 — 사파리(아이폰·맥)는 글자를 만드는 도중에 입력칸 속성이 바뀌면
+       조합이 끊겨서 '커피'가 'ㅋㅓㅍㅣ'처럼 낱자로 갈라져 써졌어요. 조합이 끝나면(compositionend) 다시 맞춰요 */
+    if (!dd.composing) {
+      setA(q, 'aria-expanded', 'true');
+      setA(q, 'aria-activedescendant', dd.i >= 0 ? 'qo' + dd.i : null);
+    }
+  }
+  /** 속성이 실제로 바뀔 때만 건드리기 (null = 지우기) */
+  function setA(el, k, v) {
+    if (v == null) { if (el.hasAttribute(k)) el.removeAttribute(k); }
+    else if (el.getAttribute(k) !== v) el.setAttribute(k, v);
   }
   const closeDrop = () => { $('qdrop').hidden = true; $('q').setAttribute('aria-expanded', 'false'); dd.i = -1; };
   function choose(b) {
@@ -276,9 +286,12 @@ const Brew = (() => {
   }
   function initDrop() {
     const q = $('q'), ul = $('qdrop'); HAY = null;
-    q.addEventListener('input', () => { $('msg').textContent = ''; dd.i = -1; drawDrop(); });
+    q.addEventListener('compositionstart', () => { dd.composing = true; });
+    q.addEventListener('compositionend', () => { dd.composing = false; drawDrop(); });
+    q.addEventListener('input', () => { if ($('msg').textContent) $('msg').textContent = ''; dd.i = -1; drawDrop(); });
     q.addEventListener('focus', () => { if (q.value.trim()) drawDrop(); });
     q.addEventListener('keydown', e => {
+      if (e.isComposing || e.keyCode === 229) return;   // 한글 조합 중 Enter·화살표는 IME 몫
       if (ul.hidden || !dd.list.length) { if (e.key === 'Escape') closeDrop(); return; }
       if (e.key === 'ArrowDown') { e.preventDefault(); dd.i = (dd.i + 1) % dd.list.length; drawDrop(); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); dd.i = dd.i <= 0 ? dd.list.length - 1 : dd.i - 1; drawDrop(); }
@@ -293,7 +306,7 @@ const Brew = (() => {
     ul.addEventListener('pointercancel', () => { if (down) down.moved = true; });
     ul.addEventListener('click', e => { const li = e.target.closest('[data-qi]'); if (!li || (down && down.moved)) { down = null; return; } down = null; const b = dd.list[+li.dataset.qi]; if (b) choose(b); });
     /* 목록을 스크롤하면 키보드를 내려서 목록을 더 넓게 보여 줘요 */
-    ul.addEventListener('scroll', () => { if (document.activeElement === q) q.blur(); }, { passive: true });
+    ul.addEventListener('scroll', () => { if (document.activeElement === q && !dd.composing && down) q.blur(); }, { passive: true });   // 손가락으로 목록을 밀 때만(글자 칠 때 목록이 바뀌어 생긴 스크롤로 키보드가 닫히지 않게)
     document.addEventListener('pointerdown', e => { if (!e.target.closest('.qwrap')) closeDrop(); });
   }
   function init() {
