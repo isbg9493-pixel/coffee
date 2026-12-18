@@ -73,6 +73,41 @@ function build46(r, steps, taste) {
 }
 const build = (r, f) => r.steps.map(s => Object.assign({}, s, { g: s.g == null ? null : s.g * f }));
 
+/* ---------- 시간 풀이 ----------
+   표의 시간 = 그 물을 "붓기 시작"하는 시각. 타이머는 첫 물(뜸물)을 붓기 시작하는 순간 같이 눌러요.
+   붓는 시간(dur)이 적혀 있으면 그대로, 없으면 붓는 양으로 어림해요(약 6g/초, 빠르게 붓기는 10g/초). */
+const TIMER_RULE = '첫 물(뜸물)을 붓기 시작하는 순간 타이머도 같이 눌러요. 뜸물을 다 붓고 누르는 게 아니에요. 아래 시간은 모두 그 물을 붓기 "시작"하는 시각이에요.';
+function pourAmt(steps, i) {
+  const s = steps[i]; if (!s || s.g == null) return null; if (s.plus) return s.g;
+  let prev = 0; for (let j = i - 1; j >= 0; j--) if (steps[j].g != null && !steps[j].plus) { prev = steps[j].g; break; }
+  return Math.max(0, s.g - prev);
+}
+function nextT(steps, i) { for (let j = i + 1; j < steps.length; j++) if (steps[j].t != null) return steps[j].t; return null; }
+/** 이 단계에서 물을 붓는 데 걸리는 초 { sec, est: 어림했으면 true } — 붓는 단계가 아니면 sec 0 */
+function pourSec(steps, i) {
+  const s = steps[i]; if (!s || s.t == null || s.g == null) return { sec: 0, est: false };
+  const n = String(s.dur || '').match(/\d+/g), nt = nextT(steps, i), gap = nt != null ? nt - s.t : Infinity;
+  if (n) return { sec: Math.max(1, Math.min(Math.max(...n.map(Number)), gap)), est: false };
+  const amt = pourAmt(steps, i) || 0, rate = (s.m || []).includes('fast') ? 10 : 6;
+  return { sec: Math.max(3, Math.min(Math.round(amt / rate), 40, gap - 3)), est: true };
+}
+/** "0:45에 붓기 시작 → 120g까지 약 12초 동안 (0:57쯤 다 붓기) → 1:30까지 기다리기" */
+function timeLine(steps, i) {
+  const s = steps[i]; if (!s || s.t == null) return '';
+  const nt = nextT(steps, i), out = [];
+  if (s.g != null) {
+    const { sec, est } = pourSec(steps, i), e = s.t + sec;
+    out.push(`${mmss(s.t)}에 붓기 시작`);
+    out.push(`${s.plus ? Math.round(s.g) + 'g' : Math.round(s.g) + 'g까지'} ${est ? '약 ' : ''}${sec}초 동안 (${mmss(e)}쯤 다 붓기)`);
+    if (nt != null) { if (nt - e >= 3) out.push(`${mmss(nt)}까지 기다리기`); }
+    else out.push('물이 다 빠질 때까지 기다리기');
+  } else {
+    if (nt == null) return '';
+    out.push(`${mmss(s.t)}에 시작`, `다음 단계는 ${mmss(nt)}`);
+  }
+  return out.join(' → ');
+}
+
 const DENSE = ['geisha', 'heirloom', 'sl28', 'sidra', 'pinkb', 'sudan', 'chiroso'];
 function baseC(r, roast) { if (r.cRoast) return r.cRoast[roast]; let c = r.c; if (!r.noRoastGrind) { if (roast === 'medium') c += 1; if (roast === 'dark') c += 2; } return c; }
 function grindFor(p, rid, ice, taste) {
@@ -93,15 +128,17 @@ const doseOf = (r, roast) => r.doseRoast ? r.doseRoast[roast] : r.dose;
 
 function stepsHTML(r, steps, iceG) {
   let prev = 0;
-  const rows = steps.map(s => {
+  const rows = steps.map((s, i) => {
     let w = '';
     if (s.g != null) { if (s.plus) w = `<span class="d">+${Math.round(s.g)}g</span>`; else { const d = Math.round(s.g) - prev; prev = Math.round(s.g); w = `<span class="d">+${d}g</span><small>누적 ${prev}g</small>`; } }
     const tags = (s.m || []).filter(k => GL[k] && !['wait', 'bloom'].includes(k)).map(k => `<span class="m">${GL[k][0]}</span>`)
       .concat(s.fl ? [`<span>물줄기 ${FL[s.fl]}</span>`] : []).concat(s.h ? [`<span>높이 ${HT[s.h]}</span>`] : []).concat(s.dur ? [`<span>${esc(s.dur)}</span>`] : []);
-    return `<li class="step"><span class="t">${s.t == null ? '추출 후' : mmss(s.t)}</span><span class="a"><b>${esc(s.a)}</b>${s.d ? `<div class="dd">${esc(s.d)}</div>` : ''}${tags.length ? `<div class="mt">${tags.join('')}</div>` : ''}</span><span class="w">${w}</span></li>`;
+    const ps = pourSec(steps, i), tl = timeLine(steps, i);
+    return `<li class="step"><span class="t">${s.t == null ? '추출 후' : mmss(s.t)}${ps.sec ? `<small>~${mmss(s.t + ps.sec)}</small>` : ''}</span><span class="a"><b>${esc(s.a)}</b>${s.d ? `<div class="dd">${esc(s.d)}</div>` : ''}${tl ? `<div class="tl">⏱ ${esc(tl)}</div>` : ''}${tags.length ? `<div class="mt">${tags.join('')}</div>` : ''}</span><span class="w">${w}</span></li>`;
   }).join('');
   const used = [...new Set(steps.flatMap(s => s.m || []))].filter(k => GL[k]);
-  return `<ol class="steps">
+  const hasT = steps.some(s => s.t != null);
+  return `${hasT ? `<p class="trule"><b>⏱ 타이머 언제 눌러?</b> ${esc(TIMER_RULE)} 시각 아래 작은 <b>~0:55</b> 같은 숫자는 그때까지 다 부으면 된다는 뜻이에요. 레시피 시간이 지나도 물이 덜 빠졌으면 다 빠질 때까지 기다리면 돼요.</p>` : ''}<ol class="steps">
    ${r.pre ? `<li class="step"><span class="t">준비</span><span class="a">${esc(r.pre)}</span><span class="w"></span></li>` : ''}
    ${iceG ? `<li class="step"><span class="t">준비</span><span class="a">서버에 얼음 담기</span><span class="w"><span class="d">${iceG}g</span></span></li>` : ''}
    ${rows}</ol>

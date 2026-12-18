@@ -377,3 +377,13 @@ body.noscroll{overflow:hidden}
 .bmctl .tbtn,.bmctl .go{min-height:52px}
 .bmctl .tbtn:disabled{opacity:.4}
 .bmend{display:flex;flex-direction:column;gap:10px;margin-top:auto}.bmend .tools{display:grid;grid-template-columns:1fr 1.4fr;gap:8px}.bmend .tools>*{min-height:50px}
+/* 시간 풀이 (2026-12-18): 타이머 기준 안내, 붓기 시작~다 붓기, 레시피 시간 지나도 계속 */
+.trule{font-size:13px;line-height:1.6;background:var(--soft);border-radius:12px;padding:10px 12px;margin:12px 0 0}
+.trule b{font-weight:600}
+.step .t small,.bs .t small{display:block;font-size:11px;color:var(--mute);font-variant-numeric:tabular-nums}
+.step .tl{font-size:12px;color:var(--accent);margin-top:4px;line-height:1.5}
+.bs .a small.tl{color:var(--accent);font-weight:400}
+.bmnow small.bmin2{font-size:13px;color:var(--sub);font-weight:400;white-space:nowrap}
+.bmclock.over .pr{stroke:var(--am)}
+.bmclock.over .bmc b{color:var(--am)}
+.bmctl .tbtn.fin{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:700}
