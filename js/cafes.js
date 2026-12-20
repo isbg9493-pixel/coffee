@@ -46,17 +46,12 @@ const Cafes = (() => {
       ${c.nt ? `<div class="crv nt">${esc(c.nt)}</div>` : ''}
       <p class="src">${c.asof ? esc(c.asof) + ' 기준, ' : ''}블로그·매거진 글을 요약했어요. 메뉴·가격은 바뀔 수 있어요.${src ? ' ' + src : ''}</p></details>`;
   }
-  function draw() {
-    const M = marks(), q = st.q.trim().toLowerCase(), A = all();
-    const groups = [...new Set(A.map(c => c.g))];
-    const list = A.filter(c => (st.g === 'all' || c.g === st.g) && (st.mark === 'all' || M[keyOf(c)] === st.mark) && (st.info === 'all' || hasInfo(c)) && (!q || (c.n + c.c + c.d + (c.m || []).map(x => x[0]).join('')).toLowerCase().includes(q)));
-    const nVisit = Object.values(M).filter(v => v === 'v').length, nWant = Object.values(M).filter(v => v === 'w').length;
-    $('cafeBody').innerHTML = `
-     <div class="stats"><span><b>${A.length}</b>곳</span><span><b>${nVisit}</b>가봤어요</span><span><b>${nWant}</b>가볼래요</span></div>
-     <div class="row" role="group" aria-label="지역">${['all'].concat(groups).map(g => `<button type="button" class="opt" data-cg="${esc(g)}" aria-pressed="${st.g === g}">${g === 'all' ? '전체' : esc(g)}</button>`).join('')}</div>
-     <div class="row" role="group" aria-label="표시">${[['all', '모두'], ['w', '가볼래요'], ['v', '가봤어요']].map(([k, n]) => `<button type="button" class="opt sm" data-cm="${k}" aria-pressed="${st.mark === k}">${n}</button>`).join('')}<span class="gap"></span><button type="button" class="opt sm" data-ci="1" aria-pressed="${st.info !== 'all'}">메뉴 정보 있는 곳</button></div>
-     <div class="box"><input id="cq" type="search" placeholder="카페·동네·메뉴 검색" value="${esc(st.q)}" aria-label="카페 검색"></div>
-     <ul class="clist">${list.map(c => { const k = keyOf(c), m = M[k]; return `<li class="citem${c.off ? ' off' : ''}">
+  function cafeList(A, M) {
+    const q = st.q.trim().toLowerCase();
+    return A.filter(c => (st.g === 'all' || c.g === st.g) && (st.mark === 'all' || M[keyOf(c)] === st.mark) && (st.info === 'all' || hasInfo(c)) && (!q || (c.n + c.c + c.d + (c.m || []).map(x => x[0]).join('')).toLowerCase().includes(q)));
+  }
+  function cafeRows(list, M) {
+    return list.map(c => { const k = keyOf(c), m = M[k]; return `<li class="citem${c.off ? ' off' : ''}">
       <div class="chead"><b>${esc(c.n)}</b>${c.off ? '<span class="badge">영업 종료 언급</span>' : ''}${c.chk ? '<span class="badge" title="자동 자막에서 뽑은 이름이라 철자가 다를 수 있어요">이름 확인</span>' : ''}${c.mine ? '<span class="badge v">내가 추가</span>' : ''}</div>
       <div class="cmeta">${esc(c.g)} · ${esc(c.c)}${c.k ? ' · ' + esc(c.k) : ''}</div>
       ${c.d ? `<div class="notes">${esc(c.d)}</div>` : ''}
@@ -68,7 +63,30 @@ const Cafes = (() => {
        <label class="tbtn sm phadd">내 사진<input type="file" accept="image/*" multiple data-phadd="${esc(k)}" hidden></label>
        ${c.yt ? `<a class="tbtn sm" href="${esc(c.yt)}" target="_blank" rel="noopener">영상</a>` : ''}
        ${c.mine ? `<button type="button" class="tbtn sm danger" data-cdel="${esc(c.id)}">삭제</button>` : ''}</div>
-      <div class="clinks"><span>사진·메뉴·리뷰 보기</span><a href="${mapUrl(c)}" target="_blank" rel="noopener">네이버 지도</a><a href="${gmapUrl(c)}" target="_blank" rel="noopener">구글 지도</a><a href="${blogUrl(c)}" target="_blank" rel="noopener">블로그 후기</a></div></li>`; }).join('') || '<li class="empty">조건에 맞는 카페가 없어요.</li>'}</ul>
+      <div class="clinks"><span>사진·메뉴·리뷰 보기</span><a href="${mapUrl(c)}" target="_blank" rel="noopener">네이버 지도</a><a href="${gmapUrl(c)}" target="_blank" rel="noopener">구글 지도</a><a href="${blogUrl(c)}" target="_blank" rel="noopener">블로그 후기</a></div></li>`; }).join('') || '<li class="empty">조건에 맞는 카페가 없어요.</li>';
+  }
+  function bindRows() {
+    $('clist').querySelectorAll('[data-mk]').forEach(b => b.onclick = () => { const M2 = marks(), k = b.dataset.mk; if (M2[k] === b.dataset.v) delete M2[k]; else M2[k] = b.dataset.v; Store.set('cafeMarks', M2); draw(); });
+    $('clist').querySelectorAll('[data-cdel]').forEach(b => b.onclick = () => { if (!confirm('이 카페를 지울까요?')) return; Store.set('myCafes', Store.get('myCafes', []).filter(c => c.id !== b.dataset.cdel)); draw(); });
+    $('clist').querySelectorAll('[data-phadd]').forEach(inp => inp.onchange = async () => {
+      const k = inp.dataset.phadd; if (!inp.files || !inp.files.length) return;
+      try { const r = await CafePhotos.add(k, inp.files); toast(r.added ? `사진 ${r.added}장을 저장했어요.${r.full ? ` (한 곳에 ${CafePhotos.MAX}장까지)` : ''}` : `한 곳에 ${CafePhotos.MAX}장까지 넣을 수 있어요.`); }
+      catch (e) { toast('사진을 저장하지 못했어요. 저장 공간을 확인해 주세요.'); }
+      inp.value = ''; drawPhotos(k);
+    });
+    $('clist').querySelectorAll('[data-ph]').forEach(el => drawPhotos(el.dataset.ph));
+  }
+  function draw() {
+    const M = marks(), A = all();
+    const groups = [...new Set(A.map(c => c.g))];
+    const list = cafeList(A, M);
+    const nVisit = Object.values(M).filter(v => v === 'v').length, nWant = Object.values(M).filter(v => v === 'w').length;
+    $('cafeBody').innerHTML = `
+     <div class="stats"><span><b>${A.length}</b>곳</span><span><b>${nVisit}</b>가봤어요</span><span><b>${nWant}</b>가볼래요</span></div>
+     <div class="row" role="group" aria-label="지역">${['all'].concat(groups).map(g => `<button type="button" class="opt" data-cg="${esc(g)}" aria-pressed="${st.g === g}">${g === 'all' ? '전체' : esc(g)}</button>`).join('')}</div>
+     <div class="row" role="group" aria-label="표시">${[['all', '모두'], ['w', '가볼래요'], ['v', '가봤어요']].map(([k, n]) => `<button type="button" class="opt sm" data-cm="${k}" aria-pressed="${st.mark === k}">${n}</button>`).join('')}<span class="gap"></span><button type="button" class="opt sm" data-ci="1" aria-pressed="${st.info !== 'all'}">메뉴 정보 있는 곳</button></div>
+     <div class="box"><input id="cq" type="search" placeholder="카페·동네·메뉴 검색" value="${esc(st.q)}" aria-label="카페 검색"></div>
+     <ul class="clist" id="clist">${cafeRows(list, M)}</ul>
      <details class="set"><summary>카페 직접 추가</summary>
       <form class="ed" id="cadd" novalidate>
        <div class="f"><label for="ca_n">이름</label><input id="ca_n" maxlength="40" required></div>
@@ -80,16 +98,9 @@ const Cafes = (() => {
     document.querySelectorAll('[data-cg]').forEach(b => b.onclick = () => { st.g = b.dataset.cg; draw(); });
     document.querySelectorAll('[data-cm]').forEach(b => b.onclick = () => { st.mark = b.dataset.cm; draw(); });
     document.querySelectorAll('[data-ci]').forEach(b => b.onclick = () => { st.info = st.info === 'all' ? 'has' : 'all'; draw(); });
-    $('cq').oninput = e => { st.q = e.target.value; const pos = e.target.selectionStart; draw(); const n = $('cq'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) { } };
-    document.querySelectorAll('[data-mk]').forEach(b => b.onclick = () => { const M2 = marks(), k = b.dataset.mk; if (M2[k] === b.dataset.v) delete M2[k]; else M2[k] = b.dataset.v; Store.set('cafeMarks', M2); draw(); });
-    document.querySelectorAll('[data-cdel]').forEach(b => b.onclick = () => { if (!confirm('이 카페를 지울까요?')) return; Store.set('myCafes', Store.get('myCafes', []).filter(c => c.id !== b.dataset.cdel)); draw(); });
-    document.querySelectorAll('[data-phadd]').forEach(inp => inp.onchange = async () => {
-      const k = inp.dataset.phadd; if (!inp.files || !inp.files.length) return;
-      try { const r = await CafePhotos.add(k, inp.files); toast(r.added ? `사진 ${r.added}장을 저장했어요.${r.full ? ` (한 곳에 ${CafePhotos.MAX}장까지)` : ''}` : `한 곳에 ${CafePhotos.MAX}장까지 넣을 수 있어요.`); }
-      catch (e) { toast('사진을 저장하지 못했어요. 저장 공간을 확인해 주세요.'); }
-      inp.value = ''; drawPhotos(k);
-    });
-    document.querySelectorAll('[data-ph]').forEach(el => drawPhotos(el.dataset.ph));
+    /* 검색칸은 그대로 두고 목록만 다시 그려요 — 입력칸을 새로 만들면 한글 조합이 끊겨 'ㄱㅏㅁㅅㅏ'처럼 써져요 */
+    $('cq').oninput = e => { st.q = e.target.value; const M2 = marks(); $('clist').innerHTML = cafeRows(cafeList(all(), M2), M2); bindRows(); };
+    bindRows();
     $('cadd').onsubmit = e => {
       e.preventDefault(); const n = $('ca_n').value.trim(); if (!n) { $('ca_err').textContent = '이름을 적어 주세요.'; return; }
       const my = Store.get('myCafes', []); my.unshift({ id: 'c' + Date.now().toString(36), n, g: $('ca_g').value.trim() || '내 카페', c: $('ca_c').value.trim() || '-', d: $('ca_d').value.trim(), k: '카페' });

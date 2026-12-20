@@ -349,7 +349,8 @@ const Brew = (() => {
   function init() {
     drawOpts(); drawHist();
     $('condbtn').onclick = () => { const open = $('condp').hidden; $('condp').hidden = !open; $('condbtn').setAttribute('aria-expanded', String(open)); $('condbtn').textContent = open ? '닫기' : '바꾸기'; };
-    const qv = () => { $('qgo').hidden = !$('q').value.trim(); }; $('q').addEventListener('input', qv);
+    /* 버튼을 보이고 숨기는 것도 한글 조합이 끝난 뒤에 해요 (조합 중에 화면이 바뀌면 낱자로 갈라질 수 있어요) */
+    const qv = () => { if (!dd.composing) $('qgo').hidden = !$('q').value.trim(); }; $('q').addEventListener('input', qv); $('q').addEventListener('compositionend', () => { $('qgo').hidden = !$('q').value.trim(); });
     drawPick(); initDrop();
     $('ask').addEventListener('submit', e => {
       e.preventDefault(); closeDrop(); const text = $('q').value.trim();
@@ -411,31 +412,40 @@ const Recipes = (() => {
     IMP = { url: p ? p.url : '', text: p ? p.text : '', meta: p ? { title: p.title, author: p.author, url: p.url } : null }; ED = null; rs.id = null;
     if (p && p.text) runImport(IMP.meta); else draw();
   }
+  function recIds() {
+    const q = rs.q.trim().toLowerCase();
+    return ORDER.filter(id => { const r = R[id]; return (rs.drip === 'all' || r.drip.includes(rs.drip)) && (rs.taste === 'all' || tasteHit(r, rs.taste)) && (rs.tag === 'all' || (rs.tag === '아이스' ? r.ice : rs.tag === '핫' ? !r.ice : (r.tags || []).includes(rs.tag))) && (!q || (r.n + ' ' + r.by).toLowerCase().includes(q)); });
+  }
+  function recRows(ids) {
+    return ids.map(id => { const r = R[id], dose = doseOf(r, 'light'); return `<li><button type="button" data-open="${id}">
+      ${hasCard(id) ? `<img class="rthumb" src="${cardSrc(id)}" data-big="${cardSrc(id)}" data-alt="${esc(r.n)}" alt="${esc(r.n)} 카드 크게 보기" loading="lazy">` : '<span class="rthumb ph">☕</span>'}
+      <span class="rtxt"><span class="rn">${esc(r.n)}${r.ice ? '<span class="badge ice">아이스</span>' : ''}${badgeOf(r)}</span>
+      <span class="rb">${esc(r.by)}</span>${tasteChips(r)}
+      <span class="rf">${r.drip.map(k => DRIP[k]).join(', ')} · ${dose}g · ${r.outG ? '받기 ' + r.outG : '물 ' + (r.water + (r.bypass || 0))}g · ${r.tempRoast ? r.tempRoast.light : r.temp}°C · 코만단테 ${baseC(r, 'light')}</span></span></button></li>`; }).join('') || '<li class="empty">조건에 맞는 레시피가 없어요.</li>';
+  }
+  function bindRec() { body().querySelectorAll('[data-open]').forEach(b => b.onclick = () => open(b.dataset.open)); }
   function draw() {
     if (IMP) return drawImport();
     if (ED) return drawEditor();
     if (rs.id && R[rs.id]) return drawDetail();
     rs.id = null;
-    const q = rs.q.trim().toLowerCase();
-    const ids = ORDER.filter(id => { const r = R[id]; return (rs.drip === 'all' || r.drip.includes(rs.drip)) && (rs.taste === 'all' || tasteHit(r, rs.taste)) && (rs.tag === 'all' || (rs.tag === '아이스' ? r.ice : rs.tag === '핫' ? !r.ice : (r.tags || []).includes(rs.tag))) && (!q || (r.n + ' ' + r.by).toLowerCase().includes(q)); });
+    const ids = recIds();
     const hidden = Store.get('hidden', []).filter(id => R0[id]);
     body().innerHTML = `
      <div class="row" role="group" aria-label="드리퍼">${[['all', '전체']].concat(Object.entries(DRIP)).map(([k, n]) => `<button type="button" class="opt" data-rd="${k}" aria-pressed="${rs.drip === k}">${n}</button>`).join('')}</div>
      <div class="row" role="group" aria-label="맛">${[['all', '모든 맛']].concat(Object.entries(TASTE).filter(([k]) => k !== 'bal')).map(([k, n]) => `<button type="button" class="opt sm" data-rta="${k}" aria-pressed="${rs.taste === k}">${n}</button>`).join('')}</div>
      <div class="row" role="group" aria-label="태그">${['all'].concat(TAGS).map(k => `<button type="button" class="opt sm" data-rt="${k}" aria-pressed="${rs.tag === k}">${k === 'all' ? '모든 태그' : k}</button>`).join('')}</div>
      <div class="box"><input id="rq" type="search" placeholder="레시피·바리스타 이름 검색" value="${esc(rs.q)}" aria-label="레시피 검색"></div>
-     <div class="hrow"><h2>레시피 ${ids.length}개</h2><span class="tools"><button type="button" class="tbtn" id="rimp">영상으로 추가</button><button type="button" class="tbtn" id="rnew">새 레시피</button></span></div>
-     <ul class="rlist">${ids.map(id => { const r = R[id], dose = doseOf(r, 'light'); return `<li><button type="button" data-open="${id}">
-      ${hasCard(id) ? `<img class="rthumb" src="${cardSrc(id)}" data-big="${cardSrc(id)}" data-alt="${esc(r.n)}" alt="${esc(r.n)} 카드 크게 보기" loading="lazy">` : '<span class="rthumb ph">☕</span>'}
-      <span class="rtxt"><span class="rn">${esc(r.n)}${r.ice ? '<span class="badge ice">아이스</span>' : ''}${badgeOf(r)}</span>
-      <span class="rb">${esc(r.by)}</span>${tasteChips(r)}
-      <span class="rf">${r.drip.map(k => DRIP[k]).join(', ')} · ${dose}g · ${r.outG ? '받기 ' + r.outG : '물 ' + (r.water + (r.bypass || 0))}g · ${r.tempRoast ? r.tempRoast.light : r.temp}°C · 코만단테 ${baseC(r, 'light')}</span></span></button></li>`; }).join('') || '<li class="empty">조건에 맞는 레시피가 없어요.</li>'}</ul>
+     <div class="hrow"><h2 id="rcount">레시피 ${ids.length}개</h2><span class="tools"><button type="button" class="tbtn" id="rimp">영상으로 추가</button><button type="button" class="tbtn" id="rnew">새 레시피</button></span></div>
+     <ul class="rlist" id="rlist">${recRows(ids)}</ul>
      ${hidden.length ? `<details class="set"><summary>숨긴 기본 레시피 ${hidden.length}개</summary><ul class="rlist">${hidden.map(id => `<li class="hidrow"><span>${esc(R0[id].n)}</span><button type="button" class="tbtn" data-restore="${id}">되돌리기</button></li>`).join('')}</ul></details>` : ''}`;
     body().querySelectorAll('[data-rd]').forEach(b => b.onclick = () => { rs.drip = b.dataset.rd; draw(); });
     body().querySelectorAll('[data-rt]').forEach(b => b.onclick = () => { rs.tag = b.dataset.rt; draw(); });
     body().querySelectorAll('[data-rta]').forEach(b => b.onclick = () => { rs.taste = b.dataset.rta; draw(); });
-    $('rq').oninput = e => { rs.q = e.target.value; const pos = e.target.selectionStart; draw(); const n = $('rq'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) { } };
-    body().querySelectorAll('[data-open]').forEach(b => b.onclick = () => open(b.dataset.open));
+    /* 검색칸은 그대로 두고 목록만 다시 그려요 — 칠 때마다 화면 전체를 새로 그리면 입력칸이 새로 만들어져서
+       한글 조합이 끊기고 '감사'가 'ㄱㅏㅁㅅㅏ'로 써졌어요 */
+    $('rq').oninput = e => { rs.q = e.target.value; const ids2 = recIds(); $('rcount').textContent = `레시피 ${ids2.length}개`; $('rlist').innerHTML = recRows(ids2); bindRec(); };
+    bindRec();
     body().querySelectorAll('[data-restore]').forEach(b => b.onclick = () => { Store.set('hidden', Store.get('hidden', []).filter(x => x !== b.dataset.restore)); applyRecipes(); draw(); toast('되돌렸어요.'); });
     $('rnew').onclick = () => { ED = { id: null, data: blankForm() }; draw(); };
     $('rimp').onclick = () => { IMP = { url: '', text: '' }; draw(); };
